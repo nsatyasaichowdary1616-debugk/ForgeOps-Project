@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ShieldAlert, X } from "lucide-react";
+import { Check, RefreshCw, ShieldAlert, X } from "lucide-react";
 import {
   Card,
   DataOriginBadge,
@@ -9,11 +9,13 @@ import {
   StatusBadge,
 } from "../components/ui";
 import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { api, ApiError } from "../services/apiClient";
 import type { ApprovalRequest } from "../types/api";
 
 export function ApprovalsPage() {
   const { user } = useAuth();
+  const { notify } = useToast();
   const canDecide = user?.role === "admin" || user?.role === "approver";
 
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
@@ -50,12 +52,16 @@ export function ApprovalsPage() {
     try {
       if (approved) {
         await api.approveAction(id, comment);
+        notify("Action approved and workflow resumed.", "success");
       } else {
         await api.rejectAction(id, comment);
+        notify("Action rejected and workflow halted.", "info");
       }
       await loadApprovals(statusFilter);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Decision failed.");
+      const msg = err instanceof ApiError ? err.message : "Decision failed.";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setBusyId(null);
     }
@@ -67,16 +73,25 @@ export function ApprovalsPage() {
         title="Human Approval Center"
         subtitle="Backend-enforced authorization gates for interrupted LangGraph workflows."
         actions={
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs text-slate-200"
-          >
-            <option value="all">All Decisions</option>
-            <option value="pending">Pending Only</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => void loadApprovals(statusFilter)}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs text-slate-200"
+            >
+              <option value="all">All Decisions</option>
+              <option value="pending">Pending Only</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
         }
       />
 

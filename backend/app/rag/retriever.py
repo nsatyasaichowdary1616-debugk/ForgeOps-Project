@@ -126,6 +126,7 @@ def generate_grounded_answer(
 
     settings = get_settings()
     api_key = settings.OPENAI_API_KEY.strip()
+    base_url = settings.OPENAI_BASE_URL.rstrip("/")
     context_blocks = [
         f"[{idx}] Source: {p.filename} (chunk {p.chunk_index}, score {p.score})\n{p.content}"
         for idx, p in enumerate(passages, start=1)
@@ -136,7 +137,7 @@ def generate_grounded_answer(
         try:
             with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
                 resp = client.post(
-                    "https://api.openai.com/v1/chat/completions",
+                    f"{base_url}/chat/completions",
                     headers={
                         "Authorization": f"Bearer {api_key}",
                         "Content-Type": "application/json",
@@ -165,7 +166,11 @@ def generate_grounded_answer(
                 content = resp.json()["choices"][0]["message"]["content"].strip()
                 return content, "llm_grounded"
         except Exception as exc:
+            if settings.AI_STRICT_MODE:
+                raise RuntimeError(f"OpenAI grounded answer failed in strict mode: {exc}") from exc
             logger.warning("OpenAI grounded answer fallback triggered: %s", exc)
+    elif settings.AI_STRICT_MODE:
+        raise RuntimeError("OPENAI_API_KEY is required when AI_STRICT_MODE=true.")
 
     # Deterministic grounded extractive summary (used when no OpenAI key is configured)
     lines = ["Grounded findings from Enterprise Knowledge Center:"]

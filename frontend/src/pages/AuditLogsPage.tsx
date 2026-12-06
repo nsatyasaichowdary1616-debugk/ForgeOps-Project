@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { RefreshCw, Search, X } from "lucide-react";
 import {
   Card,
   ErrorBanner,
@@ -12,6 +12,7 @@ import type { AuditLog } from "../types/api";
 
 export function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [selected, setSelected] = useState<AuditLog | null>(null);
   const [search, setSearch] = useState("");
   const [resourceType, setResourceType] = useState("all");
   const [actorType, setActorType] = useState("all");
@@ -44,6 +45,15 @@ export function AuditLogsPage() {
       <PageHeader
         title="Immutable Audit Logs"
         subtitle="Cryptographically ordered trail of user authentication, AI agent transitions, tool calls, and approvals."
+        actions={
+          <button
+            onClick={() => void loadLogs()}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+        }
       />
       <ErrorBanner message={error} />
 
@@ -71,6 +81,7 @@ export function AuditLogsPage() {
             <option value="tool">Tool</option>
             <option value="knowledge">Knowledge</option>
             <option value="user">User</option>
+            <option value="api">API Security</option>
           </select>
           <select
             value={actorType}
@@ -109,7 +120,11 @@ export function AuditLogsPage() {
               </thead>
               <tbody className="divide-y divide-slate-800/60">
                 {logs.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-slate-800/20">
+                  <tr
+                    key={ev.id}
+                    onClick={() => setSelected(ev)}
+                    className="cursor-pointer hover:bg-slate-800/30"
+                  >
                     <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-slate-400">
                       {new Date(ev.created_at).toLocaleString()}
                     </td>
@@ -138,6 +153,41 @@ export function AuditLogsPage() {
           </div>
         )}
       </Card>
+
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-[#0F141E] p-6 text-xs">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="font-mono text-sm font-semibold text-cyan-300">
+                {selected.event_type}
+              </span>
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mb-4 space-y-1.5 text-slate-300">
+              <p>
+                Actor: <span className="font-mono">{selected.actor_email || selected.actor_type}</span>
+              </p>
+              <p>
+                Resource: <span className="font-mono">{selected.resource_type} ({selected.resource_id || "n/a"})</span>
+              </p>
+              <p>
+                Correlation ID: <span className="font-mono">{selected.correlation_id || "n/a"}</span>
+              </p>
+              <p>
+                Timestamp: <span className="font-mono">{new Date(selected.created_at).toISOString()}</span>
+              </p>
+            </div>
+            <pre className="max-h-64 overflow-auto rounded-lg border border-slate-800 bg-[#080B11] p-3 font-mono text-[11px] text-emerald-300">
+              {JSON.stringify(selected.details, null, 2)}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

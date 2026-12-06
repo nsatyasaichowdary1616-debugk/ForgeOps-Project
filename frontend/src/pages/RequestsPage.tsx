@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Play, Plus, Search, Sparkles } from "lucide-react";
+import { Ban, Pencil, Play, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
 import {
   Card,
   DataOriginBadge,
@@ -9,11 +9,13 @@ import {
   StatusBadge,
 } from "../components/ui";
 import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { api, ApiError } from "../services/apiClient";
 import type { OperationalRequest } from "../types/api";
 
 export function RequestsPage() {
   const { user } = useAuth();
+  const { notify } = useToast();
   const canSubmit = user?.role !== "viewer";
   const [items, setItems] = useState<OperationalRequest[]>([]);
   const [selected, setSelected] = useState<OperationalRequest | null>(null);
@@ -23,6 +25,9 @@ export function RequestsPage() {
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [editingReq, setEditingReq] = useState<OperationalRequest | null>(null);
+  const [cancellingReq, setCancellingReq] = useState<OperationalRequest | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   // Create form state
@@ -32,6 +37,16 @@ export function RequestsPage() {
   const [priority, setPriority] = useState("high");
   const [targetService, setTargetService] = useState("payments-api");
   const [submitting, setSubmitting] = useState(false);
+
+  // Edit form state
+  const [editCategory, setEditCategory] = useState("incident");
+  const [editPriority, setEditPriority] = useState("high");
+  const [editService, setEditService] = useState("");
+
+  const canModifyRequest = (req: OperationalRequest) =>
+    canSubmit &&
+    req.status === "submitted" &&
+    (user?.role === "admin" || req.submitted_by === user?.id);
 
   const fetchRequests = async () => {
     setLoading(true);
@@ -74,9 +89,67 @@ export function RequestsPage() {
       setDescription("");
       setShowModal(false);
       setSelected(created);
+      notify(`Created request ${created.request_code}`, "success");
       await fetchRequests();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create request.");
+      const msg = err instanceof ApiError ? err.message : "Failed to create request.";
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openEditModal = (req: OperationalRequest) => {
+    setEditingReq(req);
+    setEditCategory(req.category);
+    setEditPriority(req.priority);
+    setEditService(req.target_service || "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingReq) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const updated = await api.updateRequest(editingReq.id, {
+        category: editCategory,
+        priority: editPriority,
+        target_service: editService || undefined,
+      });
+      setEditingReq(null);
+      setSelected(updated);
+      notify(`Updated ${updated.request_code}`, "success");
+      await fetchRequests();
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Failed to update request.";
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancellingReq) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const updated = await api.updateRequest(cancellingReq.id, {
+        cancel: true,
+        reason: cancelReason.trim() || "Cancelled by requester.",
+      });
+      setCancellingReq(null);
+      setCancelReason("");
+      setSelected(updated);
+      notify(`Cancelled ${updated.request_code}`, "info");
+      await fetchRequests();
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Failed to cancel request.";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -86,10 +159,13 @@ export function RequestsPage() {
     setRunningId(reqId);
     setError(null);
     try {
-      await api.runWorkflow(reqId);
+      const wf = await api.runWorkflow(reqId);
+      notify(`Workflow ${wf.thread_id}: ${wf.status.replace(/_/g, " ")}`, "success");
       await fetchRequests();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Workflow execution failed.");
+      const msg = err instanceof ApiError ? err.message : "Workflow execution failed.";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setRunningId(null);
     }
@@ -99,17 +175,26 @@ export function RequestsPage() {
     <div>
       <PageHeader
         title="Operational Requests"
-        subtitle="Submit, filter, and orchestrate enterprise operational requests through LangGraph."
+        subtitle="Submit, edit, filter, and orchestrate enterprise operational requests through LangGraph."
         actions={
-          canSubmit && (
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => setShowModal(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+              onClick={() => void fetchRequests()}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
             >
-              <Plus className="h-4 w-4" />
-              New Request
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
             </button>
-          )
+            {canSubmit && (
+              <button
+                onClick={() => setShowModal(true)}
+                className="flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+              >
+                <Plus className="h-4 w-4" />
+                New Request
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -138,6 +223,7 @@ export function RequestsPage() {
             <option value="awaiting_approval">Awaiting Approval</option>
             <option value="completed">Completed</option>
             <option value="rejected">Rejected</option>
+            <option value="cancelled">Cancelled</option>
             <option value="failed">Failed</option>
           </select>
           <select
@@ -178,7 +264,7 @@ export function RequestsPage() {
                     <th className="px-4 py-3">Category</th>
                     <th className="px-4 py-3">Priority</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Action</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
@@ -211,20 +297,46 @@ export function RequestsPage() {
                         <StatusBadge value={req.status} />
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {canSubmit &&
-                          (req.status === "submitted" || req.status === "failed") && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleRunWorkflow(req.id);
-                              }}
-                              disabled={runningId === req.id}
-                              className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50"
-                            >
-                              <Play className="h-3 w-3" />
-                              {runningId === req.id ? "Running..." : "Run AI"}
-                            </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {canModifyRequest(req) && (
+                            <>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEditModal(req);
+                                }}
+                                title="Edit request"
+                                className="rounded border border-slate-700 bg-slate-800/70 p-1 text-slate-300 hover:bg-slate-700"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCancellingReq(req);
+                                }}
+                                title="Cancel request"
+                                className="rounded border border-rose-500/30 bg-rose-500/10 p-1 text-rose-300 hover:bg-rose-500/20"
+                              >
+                                <Ban className="h-3 w-3" />
+                              </button>
+                            </>
                           )}
+                          {canSubmit &&
+                            (req.status === "submitted" || req.status === "failed") && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleRunWorkflow(req.id);
+                                }}
+                                disabled={runningId === req.id}
+                                className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50"
+                              >
+                                <Play className="h-3 w-3" />
+                                {runningId === req.id ? "Running..." : "Run AI"}
+                              </button>
+                            )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -254,6 +366,17 @@ export function RequestsPage() {
               <p className="text-xs leading-relaxed text-slate-400">
                 {selected.description}
               </p>
+
+              <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
+                <span>
+                  Service:{" "}
+                  <strong className="font-mono text-slate-200">
+                    {selected.target_service || "auto"}
+                  </strong>
+                </span>
+                <span>·</span>
+                <span className="capitalize">Category: {selected.category}</span>
+              </div>
 
               {selected.ai_summary && (
                 <div className="rounded-lg border border-cyan-500/25 bg-cyan-500/10 p-3">
@@ -379,6 +502,111 @@ export function RequestsPage() {
                   className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
                 >
                   {submitting ? "Submitting..." : "Submit Request"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editingReq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-xl border border-slate-800 bg-[#0F141E] p-6">
+            <h2 className="mb-4 text-base font-semibold text-slate-100">
+              Edit {editingReq.request_code}
+            </h2>
+            <form onSubmit={handleSaveEdit} className="space-y-4 text-xs">
+              <div>
+                <label className="mb-1 block text-slate-300">Category</label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
+                >
+                  <option value="incident">Incident</option>
+                  <option value="infrastructure">Infrastructure</option>
+                  <option value="deployment">Deployment</option>
+                  <option value="security">Security</option>
+                  <option value="access">Access</option>
+                  <option value="compliance">Compliance</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Priority</label>
+                <select
+                  value={editPriority}
+                  onChange={(e) => setEditPriority(e.target.value)}
+                  className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
+                >
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Target Service</label>
+                <input
+                  value={editService}
+                  onChange={(e) => setEditService(e.target.value)}
+                  placeholder="payments-api"
+                  className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingReq(null)}
+                  className="rounded-lg border border-slate-700 px-3 py-2 text-slate-300 hover:bg-slate-800"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                >
+                  {submitting ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Modal */}
+      {cancellingReq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-xl border border-slate-800 bg-[#0F141E] p-6">
+            <h2 className="mb-2 text-base font-semibold text-slate-100">
+              Cancel {cancellingReq.request_code}
+            </h2>
+            <p className="mb-4 text-xs text-slate-400">
+              Cancelling marks this request permanently as <code className="text-rose-300">cancelled</code>.
+            </p>
+            <form onSubmit={handleConfirmCancel} className="space-y-4 text-xs">
+              <input
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Reason for cancellation (optional)..."
+                className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancellingReq(null)}
+                  className="rounded-lg border border-slate-700 px-3 py-2 text-slate-300 hover:bg-slate-800"
+                >
+                  Keep Request
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-lg bg-rose-500 px-4 py-2 font-semibold text-slate-950 hover:bg-rose-400 disabled:opacity-50"
+                >
+                  {submitting ? "Cancelling..." : "Confirm Cancel"}
                 </button>
               </div>
             </form>

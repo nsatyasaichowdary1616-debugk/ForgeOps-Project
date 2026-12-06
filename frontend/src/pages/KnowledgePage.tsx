@@ -8,11 +8,13 @@ import {
   StatusBadge,
 } from "../components/ui";
 import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { api, ApiError } from "../services/apiClient";
 import type { KnowledgeDocument, KnowledgeQueryResponse } from "../types/api";
 
 export function KnowledgePage() {
   const { user } = useAuth();
+  const { notify } = useToast();
   const canUpload = user?.role !== "viewer";
   const canDelete = user?.role === "admin" || user?.role === "approver";
 
@@ -50,11 +52,14 @@ export function KnowledgePage() {
     setUploading(true);
     setError(null);
     try {
-      await api.uploadDocument(file, category);
+      const doc = await api.uploadDocument(file, category);
       setFile(null);
+      notify(`Indexed ${doc.filename} (${doc.chunk_count} chunks)`, "success");
       await loadDocs();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Upload failed.");
+      const msg = err instanceof ApiError ? err.message : "Upload failed.";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setUploading(false);
     }
@@ -64,9 +69,12 @@ export function KnowledgePage() {
     setError(null);
     try {
       await api.deleteDocument(docId);
+      notify("Document removed from Knowledge Center.", "info");
       await loadDocs();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed.");
+      const msg = err instanceof ApiError ? err.message : "Delete failed.";
+      setError(msg);
+      notify(msg, "error");
     }
   };
 

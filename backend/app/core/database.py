@@ -83,6 +83,20 @@ def init_db(target_engine: Engine | None = None) -> None:
         logger.info("Verified PostgreSQL pgvector extension.")
 
     Base.metadata.create_all(bind=active_engine)
+
+    if active_engine.dialect.name == "postgresql":
+        try:
+            with active_engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "CREATE INDEX IF NOT EXISTS ix_document_chunks_embedding_hnsw "
+                        "ON document_chunks USING hnsw (embedding vector_cosine_ops)"
+                    )
+                )
+            logger.info("Verified pgvector HNSW cosine index on document_chunks.")
+        except Exception as exc:
+            logger.warning("Skipping HNSW index creation: %s", exc)
+
     logger.info("Database schema initialized (dialect=%s).", active_engine.dialect.name)
 
 
@@ -90,3 +104,13 @@ def check_db_health(db: Session) -> bool:
     """Execute lightweight query to confirm database connectivity."""
     db.execute(text("SELECT 1"))
     return True
+
+
+def check_pgvector_status(db: Session) -> bool:
+    """Return True if PostgreSQL pgvector extension is installed and active."""
+    if db.bind is None or db.bind.dialect.name != "postgresql":
+        return False
+    row = db.execute(
+        text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")
+    ).first()
+    return row is not None

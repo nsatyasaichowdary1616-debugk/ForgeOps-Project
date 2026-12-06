@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.core.security import UserRole, get_current_user, require_roles
 from app.models.user import User
 from app.models.workflow import WorkflowRun
@@ -16,12 +17,14 @@ from app.schemas.workflow import (
 from app.services import audit_service, workflow_service
 
 router = APIRouter(tags=["Agent Workflows"])
+_exec_rate_limit = rate_limit("workflow_run", lambda s: s.RATE_LIMIT_EXECUTION_PER_MINUTE)
 
 
 @router.post(
     "/requests/{request_id}/run",
     response_model=WorkflowRunResponse,
     summary="Trigger LangGraph multi-agent workflow for a request",
+    dependencies=[Depends(_exec_rate_limit)],
 )
 def run_workflow(
     request_id: str,

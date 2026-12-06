@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Database, Shield, Trash2, UserPlus } from "lucide-react";
+import { Cpu, Database, Shield, Trash2, UserPlus } from "lucide-react";
 import {
   Card,
   ErrorBanner,
@@ -7,11 +7,13 @@ import {
   StatusBadge,
 } from "../components/ui";
 import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { api, ApiError } from "../services/apiClient";
 import type { User, UserRole } from "../types/api";
 
 export function SettingsPage() {
   const { user } = useAuth();
+  const { notify } = useToast();
   const isAdmin = user?.role === "admin";
 
   const [users, setUsers] = useState<User[]>([]);
@@ -19,11 +21,27 @@ export function SettingsPage() {
   const [newName, setNewName] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<UserRole>("operator");
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+
+  const [aiHealth, setAiHealth] = useState<{
+    openai_configured: boolean;
+    ai_mode: string;
+    strict_mode: boolean;
+    chat_model: string;
+    embedding_model: string;
+  } | null>(null);
+  const [verifyingAi, setVerifyingAi] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadUsers = async () => {
+  const loadSettingsData = async () => {
+    try {
+      const ai = await api.getAiHealth();
+      setAiHealth(ai);
+    } catch {
+      // Ignore if endpoint unavailable
+    }
     if (!isAdmin) return;
     try {
       setUsers(await api.listUsers());
@@ -33,7 +51,7 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
-    void loadUsers();
+    void loadSettingsData();
   }, [isAdmin]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -51,19 +69,68 @@ export function SettingsPage() {
       setNewName("");
       setNewPassword("");
       setNotice("User provisioned successfully.");
-      await loadUsers();
+      notify("User provisioned successfully.", "success");
+      await loadSettingsData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create user.");
+      const msg = err instanceof ApiError ? err.message : "Failed to create user.";
+      setError(msg);
+      notify(msg, "error");
     }
   };
 
   const handleRoleChange = async (userId: string, role: UserRole) => {
     setError(null);
+    setBusyUserId(userId);
     try {
       await api.updateUserRole(userId, role);
-      await loadUsers();
+      notify(`Updated role to ${role}`, "success");
+      await loadSettingsData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Role update failed.");
+      const msg = err instanceof ApiError ? err.message : "Role update failed.";
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleToggleStatus = async (target: User) => {
+    setError(null);
+    setBusyUserId(target.id);
+    try {
+      const updated = await api.updateUserStatus(target.id, !target.is_active);
+      notify(
+        `${updated.email} ${updated.is_active ? "activated" : "deactivated"}`,
+        "info"
+      );
+      await loadSettingsData();
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Status update failed.";
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleVerifyAi = async () => {
+    setVerifyingAi(true);
+    setError(null);
+    try {
+      const res = await api.verifyAiConnectivity();
+      if (res.status === "connected") {
+        notify("Live OpenAI LLM & Embeddings verified.", "success");
+        setNotice("Live OpenAI LLM & Embeddings verified.");
+      } else {
+        notify(res.detail || `AI verify status: ${res.status}`, "info");
+        setNotice(res.detail || `AI check result: ${res.status}`);
+      }
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "AI verification failed.";
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setVerifyingAi(false);
     }
   };
 
@@ -73,8 +140,11 @@ export function SettingsPage() {
     try {
       const res = await api.seedDemo();
       setNotice(res.message);
+      notify(res.message, "success");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to seed demo data.");
+      const msg = err instanceof ApiError ? err.message : "Failed to seed demo data.";
+      setError(msg);
+      notify(msg, "error");
     }
   };
 
@@ -83,11 +153,13 @@ export function SettingsPage() {
     setNotice(null);
     try {
       const res = await api.clearDemo();
-      setNotice(
-        `Cleared demo records (requests: ${res.requests_deleted}, workflows: ${res.workflows_deleted}). Live records untouched.`
-      );
+      const msg = `Cleared demo records (requests: ${res.requests_deleted}, workflows: ${res.workflows_deleted}). Live records untouched.`;
+      setNotice(msg);
+      notify(msg, "info");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to clear demo data.");
+      const msg = err instanceof ApiError ? err.message : "Failed to clear demo data.";
+      setError(msg);
+      notify(msg, "error");
     }
   };
 
@@ -95,7 +167,7 @@ export function SettingsPage() {
     <div>
       <PageHeader
         title="Platform Settings & Governance"
-        subtitle="Account identity, synthetic demo data controls, and Admin RBAC management."
+        subtitle="Account identity, AI runtime diagnostics, demo dataset controls, and Admin RBAC management."
       />
       <ErrorBanner message={error} />
       {notice && (
@@ -104,7 +176,7 @@ export function SettingsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="p-5">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
             <Shield className="h-4 w-4 text-cyan-400" />
@@ -125,26 +197,55 @@ export function SettingsPage() {
 
         <Card className="p-5">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
+            <Cpu className="h-4 w-4 text-emerald-400" />
+            AI Runtime & OpenAI Status
+          </h2>
+          {aiHealth ? (
+            <div className="space-y-2 text-xs text-slate-300">
+              <div className="flex items-center gap-2">
+                <span>Mode:</span>
+                <StatusBadge value={aiHealth.ai_mode} />
+              </div>
+              <p className="font-mono text-[11px] text-slate-400">
+                Chat: {aiHealth.chat_model} · Emb: {aiHealth.embedding_model}
+              </p>
+              {isAdmin && (
+                <button
+                  onClick={() => void handleVerifyAi()}
+                  disabled={verifyingAi}
+                  className="mt-2 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50"
+                >
+                  {verifyingAi ? "Verifying..." : "Verify Live OpenAI"}
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">Loading AI configuration...</p>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
             <Database className="h-4 w-4 text-violet-400" />
             Synthetic Demo Dataset Controls
           </h2>
           <p className="mb-4 text-xs text-slate-400">
-            Demo records are explicitly tagged <code className="text-violet-300">is_demo=true</code> and separated from live operational executions.
+            Demo records are explicitly tagged <code className="text-violet-300">is_demo=true</code> and separated from live executions.
           </p>
           {isAdmin ? (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => void handleSeedDemo()}
-                className="rounded-lg bg-violet-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-violet-400"
+                className="rounded-lg bg-violet-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-violet-400"
               >
-                Seed Enterprise Demo Data
+                Seed Demo Data
               </button>
               <button
                 onClick={() => void handleClearDemo()}
-                className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
+                className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Clear Demo Data Only
+                Clear Demo
               </button>
             </div>
           ) : (
@@ -183,7 +284,7 @@ export function SettingsPage() {
                 type="password"
                 required
                 minLength={8}
-                placeholder="Password (min 8 chars)"
+                placeholder="Password (min 8 chars, upper+lower+digit)"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
@@ -218,6 +319,7 @@ export function SettingsPage() {
                     <th className="px-4 py-2.5">User</th>
                     <th className="px-4 py-2.5">Status</th>
                     <th className="px-4 py-2.5">RBAC Role</th>
+                    <th className="px-4 py-2.5 text-right">Access</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
@@ -233,7 +335,7 @@ export function SettingsPage() {
                       <td className="px-4 py-2.5">
                         <select
                           value={u.role}
-                          disabled={u.id === user?.id}
+                          disabled={u.id === user?.id || busyUserId === u.id}
                           onChange={(e) =>
                             void handleRoleChange(u.id, e.target.value as UserRole)
                           }
@@ -244,6 +346,20 @@ export function SettingsPage() {
                           <option value="operator">operator</option>
                           <option value="viewer">viewer</option>
                         </select>
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          disabled={u.id === user?.id || busyUserId === u.id}
+                          onClick={() => void handleToggleStatus(u)}
+                          className={`rounded border px-2.5 py-1 text-[11px] font-medium disabled:opacity-40 ${
+                            u.is_active
+                              ? "border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                          }`}
+                        >
+                          {u.is_active ? "Deactivate" : "Activate"}
+                        </button>
                       </td>
                     </tr>
                   ))}

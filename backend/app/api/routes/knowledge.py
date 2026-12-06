@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.core.security import UserRole, get_current_user, require_roles
 from app.models.knowledge import KnowledgeDocument
 from app.models.user import User
@@ -15,6 +16,7 @@ from app.schemas.knowledge import (
 from app.services import knowledge_service
 
 router = APIRouter(prefix="/knowledge", tags=["Enterprise Knowledge Center"])
+_rag_rate_limit = rate_limit("rag_query", lambda s: s.RATE_LIMIT_EXECUTION_PER_MINUTE)
 
 
 @router.post(
@@ -100,6 +102,7 @@ def delete_document(
     "/query",
     response_model=KnowledgeQueryResponse,
     summary="Perform semantic RAG query with grounded citations",
+    dependencies=[Depends(_rag_rate_limit)],
 )
 def query_knowledge(
     payload: KnowledgeQueryRequest,

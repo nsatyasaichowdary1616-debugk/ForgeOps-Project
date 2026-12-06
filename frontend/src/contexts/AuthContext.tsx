@@ -51,6 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    if (getStoredToken()) {
+      void api.logout().catch(() => {});
+    }
     setStoredToken(null);
     setUser(null);
   };

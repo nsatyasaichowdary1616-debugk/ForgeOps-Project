@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user
 from app.models.tool import IncidentTicket, ToolExecution
 from app.models.user import User
@@ -17,6 +18,7 @@ from app.schemas.tool import (
 from app.services import tool_service
 
 router = APIRouter(prefix="/tools", tags=["Tool Execution Center"])
+_tool_rate_limit = rate_limit("tool_execute", lambda s: s.RATE_LIMIT_EXECUTION_PER_MINUTE)
 
 
 @router.get(
@@ -85,6 +87,7 @@ def list_incidents(
     "/{tool_name}/execute",
     response_model=ToolExecutionResponse,
     summary="Execute an allowlisted operational tool",
+    dependencies=[Depends(_tool_rate_limit)],
 )
 def execute_tool(
     tool_name: str,

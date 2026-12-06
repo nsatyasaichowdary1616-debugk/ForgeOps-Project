@@ -1,18 +1,32 @@
 """Pydantic schemas for authentication, tokens, and RBAC user management."""
 
 from datetime import datetime
+import re
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.core.security import UserRole
 
 
+def _validate_strong_password(password: str) -> str:
+    if not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password) or not re.search(r"\d", password):
+        raise ValueError(
+            "Password must contain at least one uppercase letter, one lowercase letter, and one digit."
+        )
+    return password
+
+
 class UserRegisterRequest(BaseModel):
-    """Public self-registration payload (always provisioned as lowest-privilege operator/viewer)."""
+    """Public self-registration payload (always provisioned as lowest-privilege operator)."""
 
     email: EmailStr
     full_name: str = Field(..., min_length=2, max_length=150)
     password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return _validate_strong_password(v)
 
 
 class AdminCreateUserRequest(BaseModel):
@@ -22,6 +36,11 @@ class AdminCreateUserRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
     password: str = Field(..., min_length=8, max_length=128)
     role: UserRole = UserRole.OPERATOR
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return _validate_strong_password(v)
 
 
 class LoginRequest(BaseModel):

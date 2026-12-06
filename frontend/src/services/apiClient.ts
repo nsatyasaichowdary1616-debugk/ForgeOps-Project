@@ -90,6 +90,24 @@ export const api = {
       body: JSON.stringify({ email, full_name, password }),
     }),
   me: () => request<User>("/auth/me"),
+  logout: () => request<{ status: string }>("/auth/logout", { method: "POST" }),
+  getAiHealth: () =>
+    request<{
+      openai_configured: boolean;
+      ai_mode: string;
+      strict_mode: boolean;
+      chat_model: string;
+      embedding_model: string;
+      base_url: string;
+    }>("/health/ai"),
+  verifyAiConnectivity: () =>
+    request<{
+      status: string;
+      llm_ok: boolean;
+      embeddings_ok: boolean;
+      detail?: string;
+      errors?: string[];
+    }>("/health/ai/verify", { method: "POST" }),
 
   // Users & RBAC
   listUsers: () => request<User[]>("/users?limit=100"),
@@ -146,6 +164,20 @@ export const api = {
   }) =>
     request<OperationalRequest>("/requests", {
       method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateRequest: (
+    requestId: string,
+    payload: {
+      category?: string;
+      priority?: string;
+      target_service?: string;
+      cancel?: boolean;
+      reason?: string;
+    }
+  ) =>
+    request<OperationalRequest>(`/requests/${requestId}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     }),
   runWorkflow: (requestId: string) =>

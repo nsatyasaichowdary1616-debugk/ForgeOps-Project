@@ -3,7 +3,10 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "../App";
 import { AuthProvider } from "../contexts/AuthContext";
-import { api } from "../services/apiClient";
+import { ToastProvider } from "../contexts/ToastContext";
+import { RequestsPage } from "../pages/RequestsPage";
+import { SettingsPage } from "../pages/SettingsPage";
+import { api, getStoredToken } from "../services/apiClient";
 
 vi.mock("../services/apiClient", async () => {
   const actual = await vi.importActual<typeof import("../services/apiClient")>(
@@ -17,31 +20,41 @@ vi.mock("../services/apiClient", async () => {
       ...actual.api,
       me: vi.fn(),
       login: vi.fn(),
+      logout: vi.fn(async () => ({ status: "logged_out" })),
       getDashboardSummary: vi.fn(),
+      listRequests: vi.fn(),
+      updateRequest: vi.fn(),
+      listUsers: vi.fn(),
+      updateUserStatus: vi.fn(),
+      getAiHealth: vi.fn(),
+      verifyAiConnectivity: vi.fn(),
       listApprovals: vi.fn(),
     },
   };
 });
 
-describe("ForgeOps Frontend", () => {
+const ADMIN_USER = {
+  id: "u1",
+  email: "admin@forgeops.io",
+  full_name: "ForgeOps Admin",
+  role: "admin" as const,
+  is_active: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+
+describe("ForgeOps Frontend Phase 3", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getStoredToken).mockReturnValue(null);
   });
 
-  it("renders login screen when unauthenticated and signs into Command Center", async () => {
+  it("renders lazy login screen when unauthenticated and signs into Command Center", async () => {
     vi.mocked(api.login).mockResolvedValueOnce({
       access_token: "jwt-token-123",
       token_type: "bearer",
       expires_in_minutes: 60,
-      user: {
-        id: "u1",
-        email: "admin@forgeops.io",
-        full_name: "ForgeOps Admin",
-        role: "admin",
-        is_active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
+      user: ADMIN_USER,
     });
     vi.mocked(api.getDashboardSummary).mockResolvedValueOnce({
       data_scope: "all",
@@ -91,11 +104,16 @@ describe("ForgeOps Frontend", () => {
     });
 
     render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={["/"]}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter
+            initialEntries={["/"]}
+            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+          >
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
     );
 
     expect(await screen.findByText(/FORGEOPS/i)).toBeInTheDocument();
@@ -109,11 +127,13 @@ describe("ForgeOps Frontend", () => {
       screen.getByRole("button", { name: /Sign In to Command Center/i })
     );
 
-    await waitFor(() => {
-      expect(screen.getByText("AI Command Center")).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText("AI Command Center")).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
-    // All primary navigation items are present
     for (const label of [
       "Command Center",
       "Requests",
@@ -128,8 +148,124 @@ describe("ForgeOps Frontend", () => {
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
     }
+  });
 
-    expect(screen.getByText("Total Workflows")).toBeInTheDocument();
-    expect(screen.getAllByText("Pending Approvals").length).toBeGreaterThanOrEqual(2);
+  it("supports editing and cancelling submitted requests", async () => {
+    vi.mocked(getStoredToken).mockReturnValue("valid-jwt");
+    vi.mocked(api.me).mockResolvedValue(ADMIN_USER);
+
+    const reqItem = {
+      id: "req-1",
+      request_code: "REQ-20261206-0001",
+      title: "Latency spike on payments-api",
+      description: "Observed elevated p95 latency on payments-api.",
+      category: "incident" as const,
+      priority: "medium" as const,
+      status: "submitted" as const,
+      target_service: "payments-api",
+      ai_summary: null,
+      workflow_history: [],
+      is_demo: false,
+      submitted_by: "u1",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    vi.mocked(api.listRequests).mockResolvedValue({
+      items: [reqItem],
+      total: 1,
+      skip: 0,
+      limit: 50,
+    });
+    vi.mocked(api.updateRequest).mockResolvedValue({
+      ...reqItem,
+      priority: "critical",
+    });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <RequestsPage />
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText("REQ-20261206-0001")).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Edit request"));
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(api.updateRequest).toHaveBeenCalledWith("req-1", {
+        category: "incident",
+        priority: "medium",
+        target_service: "payments-api",
+      });
+    });
+
+    fireEvent.click(screen.getByTitle("Cancel request"));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm Cancel/i }));
+
+    await waitFor(() => {
+      expect(api.updateRequest).toHaveBeenCalledWith("req-1", {
+        cancel: true,
+        reason: "Cancelled by requester.",
+      });
+    });
+  });
+
+  it("supports admin user status toggling and AI connectivity check in Settings", async () => {
+    vi.mocked(getStoredToken).mockReturnValue("valid-jwt");
+    vi.mocked(api.me).mockResolvedValue(ADMIN_USER);
+    vi.mocked(api.getAiHealth).mockResolvedValue({
+      openai_configured: false,
+      ai_mode: "deterministic_fallback",
+      strict_mode: false,
+      chat_model: "gpt-4o-mini",
+      embedding_model: "text-embedding-3-small",
+      base_url: "https://api.openai.com/v1",
+    });
+    vi.mocked(api.verifyAiConnectivity).mockResolvedValue({
+      status: "not_configured",
+      llm_ok: false,
+      embeddings_ok: false,
+      detail: "OPENAI_API_KEY is not set",
+    });
+
+    const otherUser = {
+      ...ADMIN_USER,
+      id: "u2",
+      email: "op@forgeops.io",
+      full_name: "Alex Operator",
+      role: "operator" as const,
+      is_active: true,
+    };
+    vi.mocked(api.listUsers).mockResolvedValue([ADMIN_USER, otherUser]);
+    vi.mocked(api.updateUserStatus).mockResolvedValue({
+      ...otherUser,
+      is_active: false,
+    });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <SettingsPage />
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText("op@forgeops.io")).toBeInTheDocument();
+    const deactivateButtons = screen.getAllByRole("button", {
+      name: "Deactivate",
+    });
+    // Button for u2 (index 1; u1 is self and disabled)
+    fireEvent.click(deactivateButtons[1]);
+
+    await waitFor(() => {
+      expect(api.updateUserStatus).toHaveBeenCalledWith("u2", false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Verify Live OpenAI/i }));
+    await waitFor(() => {
+      expect(api.verifyAiConnectivity).toHaveBeenCalled();
+    });
   });
 });

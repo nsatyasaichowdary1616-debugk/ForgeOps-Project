@@ -51,11 +51,12 @@ def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
 
     settings = get_settings()
     api_key = settings.OPENAI_API_KEY.strip()
+    base_url = settings.OPENAI_BASE_URL.rstrip("/")
     if api_key:
         try:
             with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
                 resp = client.post(
-                    "https://api.openai.com/v1/embeddings",
+                    f"{base_url}/embeddings",
                     headers={
                         "Authorization": f"Bearer {api_key}",
                         "Content-Type": "application/json",
@@ -70,9 +71,13 @@ def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
                 ordered = sorted(data, key=lambda item: item["index"])
                 return [item["embedding"] for item in ordered], "openai"
         except Exception as exc:
+            if settings.AI_STRICT_MODE:
+                raise RuntimeError(f"OpenAI embeddings failed in strict mode: {exc}") from exc
             logger.warning(
                 "OpenAI embedding call failed (%s); falling back to deterministic embedder.",
                 exc,
             )
+    elif settings.AI_STRICT_MODE:
+        raise RuntimeError("OPENAI_API_KEY is required when AI_STRICT_MODE=true.")
 
     return [_local_hash_embed(text) for text in texts], "local_deterministic"

@@ -5,6 +5,7 @@ import logging
 import time
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -23,8 +24,9 @@ logger = logging.getLogger("forgeops.api")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize logging, schema, and optional bootstrap admin on startup."""
+    """Validate security config, initialize logging, schema, and bootstrap admin."""
     settings = get_settings()
+    settings.validate_production_security()
     configure_logging(settings.LOG_LEVEL)
     init_db()
     with SessionLocal() as db:
@@ -64,6 +66,10 @@ def create_app() -> FastAPI:
 
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
         response.headers["X-Request-ID"] = req_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         logger.info(
             "%s %s -> %s (%.2fms)",
             request.method,
@@ -72,6 +78,20 @@ def create_app() -> FastAPI:
             duration_ms,
         )
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(_: Request, exc: RequestValidationError):
+        errors = [
+            {
+                "field": ".".join(str(part) for part in err.get("loc", [])),
+                "message": err.get("msg", "Invalid input."),
+            }
+            for err in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": errors},
+        )
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(_: Request, exc: Exception):

@@ -1,4 +1,4 @@
-"""Authentication endpoints: registration, login, token issuance, and profile."""
+"""Authentication endpoints: registration, login, token issuance, logout, and profile."""
 
 from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -6,7 +6,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import UserRole, get_current_user
+from app.core.rate_limit import rate_limit
+from app.core.security import (
+    UserRole,
+    get_current_user,
+    oauth2_scheme,
+    revoke_access_token,
+)
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
@@ -14,9 +20,11 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserResponse,
 )
-from app.services import auth_service
+from app.services import audit_service, auth_service
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+_auth_rate_limit = rate_limit("auth", lambda s: s.RATE_LIMIT_AUTH_PER_MINUTE)
 
 
 @router.post(
@@ -24,6 +32,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a standard operator account",
+    dependencies=[Depends(_auth_rate_limit)],
 )
 def register(
     payload: UserRegisterRequest,
@@ -43,6 +52,7 @@ def register(
     "/login",
     response_model=TokenResponse,
     summary="Authenticate with email and password (JSON)",
+    dependencies=[Depends(_auth_rate_limit)],
 )
 def login(
     payload: LoginRequest,
@@ -66,6 +76,7 @@ def login(
     "/token",
     response_model=TokenResponse,
     summary="OAuth2 password flow token endpoint (for OpenAPI Swagger)",
+    dependencies=[Depends(_auth_rate_limit)],
 )
 def login_oauth_form(
     form_data: OAuth2PasswordRequestForm = Depends(),
@@ -83,6 +94,29 @@ def login_oauth_form(
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
         user=UserResponse.model_validate(user),
     )
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_200_OK,
+    summary="Revoke current JWT access token",
+)
+def logout(
+    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Invalidate the caller's active JWT immediately."""
+    revoke_access_token(db, token=token, user_id=current_user.id)
+    audit_service.record_event(
+        db,
+        event_type="auth.logout",
+        resource_type="user",
+        resource_id=current_user.id,
+        actor_id=current_user.id,
+        actor_email=current_user.email,
+    )
+    return {"status": "logged_out"}
 
 
 @router.get(

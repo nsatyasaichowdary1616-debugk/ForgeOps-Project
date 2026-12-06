@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Callable
+import uuid
 
 import bcrypt
 from fastapi import Depends, HTTPException, status
@@ -61,6 +62,7 @@ def create_access_token(
         "sub": subject,
         "role": role,
         "type": "access",
+        "jti": str(uuid.uuid4()),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
@@ -97,10 +99,20 @@ def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ):
-    """Resolve authenticated active User from Bearer JWT."""
-    from app.models.user import User
+    """Resolve authenticated active User from Bearer JWT, checking revocation."""
+    from app.models.user import RevokedToken, User
 
     payload = decode_access_token(token)
+    jti = payload.get("jti")
+    if jti:
+        revoked = db.query(RevokedToken).filter(RevokedToken.jti == jti).first()
+        if revoked is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication token has been revoked.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
     user_id = payload["sub"]
     user = db.query(User).filter(User.id == user_id).first()
     if user is None or not user.is_active:
@@ -110,6 +122,27 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def revoke_access_token(db: Session, *, token: str, user_id: str) -> None:
+    """Persist token JTI in revoked_tokens so logout invalidates the token immediately."""
+    from app.models.user import RevokedToken
+
+    payload = decode_access_token(token)
+    jti = payload.get("jti")
+    exp_ts = payload.get("exp")
+    if not jti or not exp_ts:
+        return
+    if db.query(RevokedToken).filter(RevokedToken.jti == jti).first() is not None:
+        return
+    db.add(
+        RevokedToken(
+            jti=jti,
+            user_id=user_id,
+            expires_at=datetime.fromtimestamp(int(exp_ts), tz=timezone.utc),
+        )
+    )
+    db.commit()
 
 
 def require_roles(*allowed_roles: UserRole) -> Callable:

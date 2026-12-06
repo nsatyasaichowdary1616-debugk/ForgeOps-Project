@@ -45,3 +45,18 @@ class User(Base):
         onupdate=_utcnow,
         nullable=False,
     )
+
+
+class RevokedToken(Base):
+    """Persisted JWT revocation list checked on authenticated requests."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_utcnow,
+        nullable=False,
+    )

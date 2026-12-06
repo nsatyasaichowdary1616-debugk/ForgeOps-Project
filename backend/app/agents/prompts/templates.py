@@ -75,14 +75,17 @@ def call_structured_llm(
     """
     settings = get_settings()
     api_key = settings.OPENAI_API_KEY.strip()
+    base_url = settings.OPENAI_BASE_URL.rstrip("/")
     if not api_key:
+        if settings.AI_STRICT_MODE:
+            raise RuntimeError("OPENAI_API_KEY is required when AI_STRICT_MODE=true.")
         return None
 
     schema = response_model.model_json_schema()
     try:
         with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
             resp = client.post(
-                "https://api.openai.com/v1/chat/completions",
+                f"{base_url}/chat/completions",
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
@@ -111,5 +114,9 @@ def call_structured_llm(
             raw = resp.json()["choices"][0]["message"]["content"]
             return response_model.model_validate_json(raw)
     except Exception as exc:
+        if settings.AI_STRICT_MODE:
+            raise RuntimeError(
+                f"Structured LLM failed in strict mode ({response_model.__name__}): {exc}"
+            ) from exc
         logger.warning("Structured LLM fallback triggered (%s): %s", response_model.__name__, exc)
         return None
