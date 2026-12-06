@@ -1,0 +1,28 @@
+"""API router assembly."""
+
+from fastapi import APIRouter
+
+from app.api.routes import (
+    approvals,
+    audit,
+    auth,
+    health,
+    knowledge,
+    observability,
+    requests,
+    tools,
+    users,
+    workflows,
+)
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(users.router)
+api_router.include_router(requests.router)
+api_router.include_router(workflows.router)
+api_router.include_router(approvals.router)
+api_router.include_router(tools.router)
+api_router.include_router(knowledge.router)
+api_router.include_router(audit.router)
+api_router.include_router(observability.router)

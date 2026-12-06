@@ -1,0 +1,204 @@
+import { useEffect, useState } from "react";
+import { Check, ShieldAlert, X } from "lucide-react";
+import {
+  Card,
+  DataOriginBadge,
+  ErrorBanner,
+  LoadingState,
+  PageHeader,
+  StatusBadge,
+} from "../components/ui";
+import { useAuth } from "../contexts/AuthContext";
+import { api, ApiError } from "../services/apiClient";
+import type { ApprovalRequest } from "../types/api";
+
+export function ApprovalsPage() {
+  const { user } = useAuth();
+  const canDecide = user?.role === "admin" || user?.role === "approver";
+
+  const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [comments, setComments] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadApprovals = async (status: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      setApprovals(await api.listApprovals(status));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load approvals.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadApprovals(statusFilter);
+  }, [statusFilter]);
+
+  const handleDecision = async (id: string, approved: boolean) => {
+    const comment = (comments[id] || "").trim();
+    if (!approved && comment.length < 3) {
+      setError("A rejection comment (at least 3 characters) is required.");
+      return;
+    }
+    setBusyId(id);
+    setError(null);
+    try {
+      if (approved) {
+        await api.approveAction(id, comment);
+      } else {
+        await api.rejectAction(id, comment);
+      }
+      await loadApprovals(statusFilter);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Decision failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Human Approval Center"
+        subtitle="Backend-enforced authorization gates for interrupted LangGraph workflows."
+        actions={
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs text-slate-200"
+          >
+            <option value="all">All Decisions</option>
+            <option value="pending">Pending Only</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        }
+      />
+
+      <ErrorBanner message={error} />
+
+      {!canDecide && (
+        <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+          Read-only view: your current role ({user?.role}) cannot approve or reject workflows. Approver or Admin role is enforced on the backend.
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingState label="Loading approval queue..." />
+      ) : approvals.length === 0 ? (
+        <Card className="p-10 text-center text-xs text-slate-500">
+          No approval requests in this queue.
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {approvals.map((item) => (
+            <Card key={item.id} className="p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-amber-400" />
+                    <span className="text-sm font-semibold text-slate-100">
+                      {item.proposed_action}
+                    </span>
+                    <DataOriginBadge isDemo={item.is_demo} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-400">{item.reason}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-amber-300">
+                    Risk {item.risk_score}
+                  </span>
+                  <StatusBadge value={item.status} />
+                </div>
+              </div>
+
+              {/* Supporting Evidence */}
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-lg border border-slate-800 bg-[#080B11] p-3 text-xs">
+                  <h4 className="mb-1.5 font-semibold uppercase tracking-wider text-slate-400">
+                    Supporting Evidence
+                  </h4>
+                  <pre className="max-h-40 overflow-auto font-mono text-[11px] text-slate-300">
+                    {JSON.stringify(item.evidence, null, 2)}
+                  </pre>
+                </div>
+
+                <div className="rounded-lg border border-slate-800 bg-[#080B11] p-3 text-xs">
+                  <h4 className="mb-1.5 font-semibold uppercase tracking-wider text-slate-400">
+                    Decision & Audit Record
+                  </h4>
+                  {item.status === "pending" ? (
+                    canDecide ? (
+                      <div className="space-y-3">
+                        <input
+                          value={comments[item.id] || ""}
+                          onChange={(e) =>
+                            setComments((prev) => ({
+                              ...prev,
+                              [item.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Authorization note (required if rejecting)..."
+                          className="w-full rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-2 text-xs text-slate-100"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => void handleDecision(item.id, true)}
+                            disabled={busyId === item.id}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Approve & Resume
+                          </button>
+                          <button
+                            onClick={() => void handleDecision(item.id, false)}
+                            disabled={busyId === item.id}
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">
+                        Awaiting Approver or Admin authorization.
+                      </p>
+                    )
+                  ) : (
+                    <div className="space-y-1 text-slate-300">
+                      <p>
+                        Decided by:{" "}
+                        <span className="font-mono text-cyan-300">
+                          {item.decided_by_email}
+                        </span>
+                      </p>
+                      <p>
+                        Timestamp:{" "}
+                        <span className="font-mono text-slate-400">
+                          {item.decided_at
+                            ? new Date(item.decided_at).toLocaleString()
+                            : "n/a"}
+                        </span>
+                      </p>
+                      {item.decision_comment && (
+                        <p className="mt-1 text-slate-200">
+                          Comment: “{item.decision_comment}”
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

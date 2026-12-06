@@ -1,0 +1,88 @@
+"""ForgeOps FastAPI application entrypoint."""
+
+from contextlib import asynccontextmanager
+import logging
+import time
+
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api import api_router
+from app.core.config import get_settings
+from app.core.database import SessionLocal, init_db
+from app.observability.logging import (
+    configure_logging,
+    generate_request_id,
+    request_id_ctx,
+)
+from app.services.auth_service import ensure_bootstrap_admin
+
+logger = logging.getLogger("forgeops.api")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Initialize logging, schema, and optional bootstrap admin on startup."""
+    settings = get_settings()
+    configure_logging(settings.LOG_LEVEL)
+    init_db()
+    with SessionLocal() as db:
+        ensure_bootstrap_admin(db, settings)
+    logger.info("ForgeOps backend started (env=%s)", settings.APP_ENV)
+    yield
+    logger.info("ForgeOps backend shutting down")
+
+
+def create_app() -> FastAPI:
+    """Construct and configure the FastAPI application instance."""
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        description="ForgeOps — Enterprise Agentic AI Operations Platform",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def request_context_middleware(request: Request, call_next):
+        req_id = request.headers.get("X-Request-ID") or generate_request_id()
+        token = request_id_ctx.set(req_id)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_ctx.reset(token)
+
+        duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        response.headers["X-Request-ID"] = req_id
+        logger.info(
+            "%s %s -> %s (%.2fms)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+        return response
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(_: Request, exc: Exception):
+        logger.exception("Unhandled server error: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"detail": "An unexpected internal error occurred."},
+        )
+
+    app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+    return app
+
+
+app = create_app()
