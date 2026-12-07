@@ -1,0 +1,33 @@
+databases:
+  - name: forgeops-db
+    plan: free
+    databaseName: forgeops
+    user: forgeops
+
+services:
+  - type: web
+    name: forgeops-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: forgeops-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://forgeops.vercel.app
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: admin@forgeops.io
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
