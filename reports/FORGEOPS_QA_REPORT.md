@@ -1,171 +1,86 @@
-# ForgeOps — Autonomous QA, Security & Production Readiness Audit Report
+# ForgeOps — Final QA, Remediation & Production Verification Report
 
-**Audit Date:** 2026-12-17  
-**Repository:** `c:\Users\nanda\OneDrive\Desktop\New folder\forgeops`  
-**Git Checkpoint Tag:** `qa-checkpoint-pre-audit` (`d0ce1eb`)  
-**Auditor Role:** Senior QA Automation, Backend, Database, AI/Agentic, Security, Performance & Production Readiness Auditor  
-
----
-
-## 1. Overall Project Status & Honest Verdict
-
-- **Classification:** **Verified Full-Stack Application (Local Fully Tested; Cloud Staging/Production Live with Remediated Local Fixes Pending Redeploy & Ops Hardening)**
-- **Summary Verdict:**
-  - As a **local full-stack application**, ForgeOps is **fully tested and verified end-to-end**: frontend (React 18 + Vite + Tailwind) and backend (FastAPI + SQLAlchemy + Alembic + LangGraph + SQLite/pgvector schema) operate together cleanly, data and LangGraph checkpoints persist across backend restarts, RBAC and HITL approval gates enforce authorization on the backend, RAG ingests PDF/TXT and retrieves cited passages, tools enforce allowlists/idempotency/retries, and Playwright real-browser tests pass with zero console or 5xx errors.
-  - For **enterprise production readiness**, core infrastructure is live on Vercel (`https://forgeops-project.vercel.app`) and Railway (`https://forgeops-api-production-1affd8bb.up.railway.app` + PostgreSQL 17 `pgvector` volume), **but ForgeOps is NOT yet enterprise production-ready without resolving remaining gaps**:
-    1. The 4 bugs fixed locally during this QA audit are not yet deployed to Vercel/Railway (deployment skipped per approval policy).
-    2. Local Docker Compose could not be started on this Windows host (`docker` binary not installed).
-    3. Rate limiting uses per-process memory rather than Redis (`REDIS_URL` is configured but unused in `rate_limit.py`).
-    4. Live OpenAI credentials (`OPENAI_API_KEY`) and real external ITSM/incident integrations (`SimulatedOperationsAdapter`) are not configured/connected.
-    5. Automated database backup/restore scripts and scheduled backup verification are not yet implemented.
+**Updated:** 2026-12-17  
+**Repository:** `https://github.com/nsatyasaichowdary1616-debugk/ForgeOps-Project.git`  
+**Commits:**
+- `qa-checkpoint-pre-audit` (`d0ce1eb`): Pre-audit baseline checkpoint
+- `b1dbac6`: Phase 1 QA fixes (auth rate-limiter `Bearer` bypass fix, tool `ValidationError` JSON serialization fix, whitespace input validators, `POST /workflows/{workflow_id}/cancel` + UI Cancel Workflow button, `test_qa_audit_comprehensive.py`, `qa_audit_browser.spec.ts`)
+- `c829880`: Phase 2 & 3 remediations (Redis-backed distributed sliding-window rate limiter with safe fallback, automated PostgreSQL/SQLite backup & restore scripts, recovery docs, and automated tests)
 
 ---
 
-## 2. Executive Test Summary
+## 1. Honest Production Readiness Assessment
 
-| Suite / Check | Executed | Passed | Failed | Skipped | Blocked | Pass % (Executed) |
-|---|---:|---:|---:|---:|---:|---:|
-| Backend Unit & Integration (`pytest`) | 37 | 37 | 0 | 0 | 0 | 100.0% |
-| Frontend Component Tests (`vitest`) | 3 | 3 | 0 | 0 | 0 | 100.0% |
-| Frontend Production Build (`tsc -b && vite build`) | 1 | 1 | 0 | 0 | 0 | 100.0% |
-| Real Browser E2E (`playwright`) | 2 | 2 | 0 | 0 | 0 | 100.0% |
-| Live Cloud Smoke Checks (Vercel + Railway) | 2 | 2 | 0 | 0 | 0 | 100.0% |
-| Blocked Local Infra / External Credential Checks | 0 | 0 | 0 | 0 | 3 | N/A |
-| **Total** | **45** | **45** | **0** | **0** | **3** | **100.0% (93.75% incl. blocked)** |
-
----
-
-## 3. Exact Commands Executed & Observed Evidence
-
-1. **Backend Pytest Full Suite (37 tests):**
-   ```powershell
-   Set-Location "c:\Users\nanda\OneDrive\Desktop\New folder\forgeops\backend"; python -m pytest -v -s
-   ```
-   **Result:** `37 passed in 37.45s` (exit code `0`, `0` warnings).
-
-2. **Frontend Unit Tests & Production Build:**
-   ```powershell
-   Set-Location "c:\Users\nanda\OneDrive\Desktop\New folder\forgeops\frontend"; npm.cmd test; npm.cmd run build
-   ```
-   **Result:** Vitest `Test Files 1 passed (1)`, `Tests 3 passed (3)` (`5.06s`); Vite `tsc -b && vite build` `✓ 2196 modules transformed`, `✓ built in 6.31s`.
-
-3. **Playwright Real-Browser E2E (Isolated Temp SQLite DB + Local Uvicorn & Vite):**
-   ```powershell
-   npx.cmd playwright test --reporter=list
-   ```
-   **Result:** `2 passed (14.4s)` (`e2e\forgeops.spec.ts` `9.1s`, `e2e\qa_audit_browser.spec.ts` `3.7s`).  
-   Measured browser timings: `domContentLoadedMs: 154`, `loadEventMs: 165`. Mobile overflow (`390x844`): `<= 2px`. Console/page/5xx errors: `[]`.
-
-4. **Live Cloud Read-Only Verification:**
-   ```powershell
-   curl.exe -sS -o NUL -w "VERCEL_STATUS=%{http_code} TIME=%{time_total}s\n" https://forgeops-project.vercel.app
-   curl.exe -sS -w "\nRAILWAY_HEALTH_STATUS=%{http_code} TIME=%{time_total}s\n" https://forgeops-api-production-1affd8bb.up.railway.app/api/v1/health/ready
-   ```
-   **Result:** `VERCEL_STATUS=200 TIME=0.706366s`; `RAILWAY_HEALTH_STATUS=200 TIME=2.408399s` with `{"status":"ready","database":"connected","database_dialect":"postgresql","pgvector_active":true}`.
+- **Overall Classification:** **Verified Full-Stack Application Deployed to Cloud (Core Production Infrastructure Live; Full Enterprise Readiness Partial Pending Managed Redis, Real External Integrations & Docker Runtime Verification)**
+- **What Is Truly Verified End-to-End:**
+  - Every local backend module, security fix, Redis distributed rate-limiter contract, backup/restore cycle, frontend component test, production Vite build, and headless Chrome Playwright journey passed with `0` failures.
+  - Both live cloud deployments (Vercel `forgeops-project` at `dpl_7Sui1E2x63LzXpQpxDyueij3NJxm` and Railway `forgeops-api` at `d5a97a86-3fe3-48e7-a2eb-373bfd391596` backed by PostgreSQL 17 + `pgvector`) are live and verified to include all newly committed QA fixes.
+- **Why Enterprise Production Readiness Is Classified Honestly as Partial (Not 100%):**
+  1. **Local Docker Compose (`docker-compose.yml`):** **BLOCKED** locally because Docker Desktop / `docker` CLI is not installed on this Windows workstation.
+  2. **Live Redis Instance:** The distributed Lua-script Redis rate limiter (`backend/app/core/rate_limit.py`) is deployed with `redis>=5.2.0`, and multi-worker sharing + failover were verified via automated tests, **but no managed Redis container is attached in Railway yet** (`forgeops-backend` runs only `pgvector` and `forgeops-api`), so live Railway executes the **safe in-memory fallback**.
+  3. **Live AI & External SaaS Integrations:** `OPENAI_API_KEY` is not configured in local `.env` or Railway, so workflows run in `deterministic_rules` / `deterministic_structured` / `extractive_grounded` mode; ITSM/alerting tools use `SimulatedOperationsAdapter`.
+  4. **Scheduled Automated Cloud Backups:** Backup/restore automation (`backend/scripts/backup_db.py`, `backend/scripts/restore_db.py`, `docs/BACKUP_RECOVERY.md`) is verified locally, but automated scheduled `cron` / Railway backup policies still need operator activation in the Railway dashboard.
 
 ---
 
-## 4. Phase-by-Phase Detailed Results
+## 2. Verified vs Simulated vs External vs Blocked Matrix
 
-### Phase 0 — Project Discovery & Safe Checkpoint
-- Created local Git checkpoint tag `qa-checkpoint-pre-audit` at `d0ce1eb`.
-- Verified monorepo structure:
-  - Backend entry: [main.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/main.py)
-  - Frontend entry: [App.tsx](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/App.tsx)
-  - 10 UI modules: Command Center, Requests, Workflows, AI Agents, Knowledge Center, Approvals, Integrations (Tool Execution Center), Observability, Audit Logs, Settings. Note: there is no standalone "Live Playground" page; live tool execution lives in [IntegrationsPage.tsx](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/pages/IntegrationsPage.tsx) and AI/Demo diagnostics live in [SettingsPage.tsx](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/pages/SettingsPage.tsx).
-  - Existing `backend/forgeops_dev.db` preserved untouched (`1,208,320` bytes, modified `07-12-2026 01:20:37 PM`).
-
-### Phase 1 — Startup, Health & Configuration
-- `GET /api/v1/health`, `GET /api/v1/health/ready`, `/docs`, `/openapi.json`, and `npm.cmd run build` verified cleanly.
-- `Settings.validate_production_security()` enforces `DEBUG=false` and non-default `JWT_SECRET_KEY >= 32` chars when `APP_ENV=production` (`test_security_migrations.py::test_production_security_validation`).
-
-### Phase 2 — Database & Persistence
-- **Local SQLite (`forgeops_dev.db` read-only audit):** Contains all 13 tables (`approval_requests: 7`, `audit_logs: 167`, `document_chunks: 3`, `incident_tickets: 4`, `knowledge_documents: 3`, `langgraph_blobs: 362`, `langgraph_checkpoints: 64`, `langgraph_writes: 319`, `operational_requests: 10`, `revoked_tokens: 1`, `tool_executions: 40`, `users: 2`, `workflow_runs: 7`), **but lacks `alembic_version`** because it was originally initialized via `create_all()`.
-- **Isolated SQLite Restart & Alembic Tests:**
-  - `QA-DB-01` (`test_qa_db_01_sqlite_restart_persistence_and_langgraph_resume`) ran `alembic upgrade head` on an isolated temporary DB, created a user, indexed a runbook, started and paused a LangGraph workflow at `approval_gate`, completely disposed the engine, booted a brand-new engine + FastAPI app instance against the same file, and verified document survival + HITL approval resumption to `completed`.
-  - `QA-DB-02` verified foreign-key enforcement (`PRAGMA foreign_keys=ON`) and transaction rollback (`db.rollback()`).
-- **Docker / PostgreSQL / pgvector Status:**
-  - Local `docker compose` is **BLOCKED** on this machine (Docker CLI not installed).
-  - Live Railway PostgreSQL 17 (`pgvector-pg17` with persistent `/var/lib/postgresql/data/` volume `pgvector-volume`) verified connected via `/api/v1/health/ready` (`pgvector_active: true`).
-
-### Phase 3 — Authentication & Security
-- Verified password hashing (`bcrypt` rounds=12), JWT validation, expired/tampered JWT rejection (`401`), logout JTI revocation (`401`), RBAC enforcement across `admin`/`approver`/`operator`/`viewer`, role-escalation block (`403`), SQL injection neutralization on search, null-byte and whitespace input validation (`422`), security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`), and zero `hashed_password` leaks.
-- **Critical/High Security Bug Discovered & Fixed:** Auth rate limiter bypass via forged `Authorization: Bearer <arbitrary>` headers in [rate_limit.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/core/rate_limit.py).
-
-### Phase 4 — Agentic AI & LangGraph Workflow
-- Verified all graph nodes (`intake`, `investigation`, `knowledge`, `policy`, `approval_gate`, `execution`, `verification`, `reporting`) and conditional routing (`auto_approve`, `require_approval`, `deny`, `approved`, `rejected`) in [graph.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/agents/graph.py).
-- Verified mocked OpenAI structured JSON output path (`QA-AI-01`), deterministic fallback path, `MAX_WORKFLOW_STEPS` infinite-loop guard (`QA-AI-02`), duplicate workflow run protection (`409 Conflict`), and agent audit logging (`agent.<node>.completed`).
-
-### Phase 5 — RAG & Knowledge Center
-- Tested TXT, MD, PDF upload, 10 MB limit, duplicate SHA-256 deduplication (`409`), unsupported extension (`422`), corrupted PDF (`422`), whitespace-only TXT/query rejection (`422`), unrelated query `no_match` handling, and safe delete cascade.
-- **4-Document RAG Evaluation Dataset (`QA-RAG-01`):** Indexed 4 domain runbooks (`payments-upstream-502.txt`, `auth-jwt-rotation.txt`, `pgvector-hnsw-tuning.txt`, `deployment-freeze-policy.txt`) and evaluated 4 operational queries: **4/4 Top-1 retrieval accuracy (100%)**, with source filename citations `[1] <filename>` verified in grounded extractive answers.
-
-### Phase 6 — Human-in-the-Loop Approval & Workflow Cancellation
-- Verified low-risk `auto_approve`, prohibited `deny`, sensitive `require_approval` pause/approve/resume, and rejection halting.
-- **Defense-in-Depth (`QA-HITL-01`):** Confirmed `execution_node` raises `RuntimeError` and executes 0 write tools if called directly without `approval_result.status == "approved"`.
-- **Feature Gap Fixed (`QA-HITL-01`):** Added `POST /api/v1/workflows/{workflow_id}/cancel` (`workflow_service.cancel_workflow`), ownership/RBAC check, cascading closure of pending approvals as `cancelled`, stale-approval `409` guard, and UI **Cancel Workflow** button in [WorkflowsPage.tsx](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/pages/WorkflowsPage.tsx).
-
-### Phase 7 — Tool Execution
-- Verified all 6 allowlisted tools (`service_health_check`, `application_log_search`, `operational_status_check`, `incident_ticket_create`, `incident_ticket_update`, `notification_dispatch`), strict allowlist (`404` on unknown tool), RBAC (`403` for viewers on all tools, operators on write tools), retryable `ToolExecutionError` retries (`QA-TOOL-01` verified `retry_attempt == 2`), idempotency replay and cross-tool idempotency conflict (`409`), and audit logging.
-- Note: All operational integrations run through `SimulatedOperationsAdapter` ([simulated_ops.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/integrations/simulated_ops.py)).
-
-### Phase 8 — Real Browser Automation (Playwright)
-- Both `frontend/e2e/forgeops.spec.ts` and `frontend/e2e/qa_audit_browser.spec.ts` executed in headless Chrome (`1440x900` desktop + `390x844` mobile) and passed cleanly (`2 passed` in `14.4s`) with `0` console errors, `0` uncaught page errors, and `0` HTTP 5xx responses.
-
-### Phase 9 — Performance & Bundle Measurements
-- **Frontend Production Bundle:**
-  - `dist/index.html`: `0.68 kB` (gzip `0.41 kB`)
-  - Main JS entry `dist/assets/index-BWH8wQ4H.js`: `18.42 kB` (gzip `6.18 kB`)
-  - Lazy route chunks: `1.77 kB` – `16.00 kB` per page
-  - `react-vendor`: `163.89 kB` (gzip `53.46 kB`)
-  - `charts-vendor` (Recharts): `385.81 kB` (gzip `106.26 kB`)
-- **Browser Load Timing (`qa_audit_browser.spec.ts`):** `domContentLoadedMs = 154 ms`, `loadEventMs = 165 ms`.
-- **Backend Measured Latencies (`QA-PERF-01` on local isolated SQLite):**
-  - `GET /api/v1/health/ready`: `3.0 ms`
-  - `POST /api/v1/knowledge/query` (RAG retrieval): `26.33 ms`
-  - `POST /api/v1/requests/{id}/run` (full LangGraph workflow): `470.98 ms`
-  - 8 concurrent `GET /api/v1/dashboard/summary` calls (`4` workers): `132.76 ms` total wall time (`8/8` HTTP `200`)
-- **Live Cloud Endpoint Latencies:**
-  - Vercel frontend `GET /`: `706 ms` (`200 OK`)
-  - Railway backend `GET /api/v1/health/ready`: `2408 ms` (`200 OK`)
+| Capability | Local Verified | Cloud Verified (Vercel / Railway) | Integration Type | Notes / Evidence |
+|---|---|---|---|---|
+| **Backend Pytest Suite** | **44 / 44 PASSED** | N/A | Local unit + isolated integration | `python -m pytest -v` (`39.68s`, 0 warnings) |
+| **Frontend Vitest + Prod Build** | **4 / 4 PASSED** | **READY** (`dpl_7Sui1E2x63LzXpQpxDyueij3NJxm`) | Real Vite + TypeScript build | `npm.cmd test` (`3/3`), `npm.cmd run build` (`6.31s`) |
+| **Playwright Real Browser E2E** | **2 / 2 PASSED** | Smoke verified via live HTTP + JS inspection | Real headless Chrome (`1440x900` & `390x844`) | `forgeops.spec.ts` (`9.1s`), `qa_audit_browser.spec.ts` (`3.7s`) |
+| **PostgreSQL 17 + `pgvector` + HNSW** | SQLite + Alembic verified (`QA-DB-01`) | **PASSED** (`pgvector_active: true`) | **Real external DB (Railway)** | `/api/v1/health/ready` -> `200`, `database_dialect: postgresql` |
+| **Vercel Frontend + Env Wiring** | Built `dist/` verified | **PASSED** (`200 OK`) | **Real external CDN (Vercel)** | Verified `index-BQv6wwOZ.js` contains Railway API URL + `WorkflowsPage-CpzFqQVV.js` has `Cancel Workflow` |
+| **Auth, JWT, Logout Revocation** | **PASSED** (`QA-SEC-01..03`) | **PASSED** (`201`, `200`, `401` after logout) | Real DB-backed auth + `revoked_tokens` | Tested on live Railway with isolated synthetic operator |
+| **Redis Distributed Rate Limiting** | **PASSED** (`3/3` in `test_redis_rate_limit.py`) | Safe fallback active on Railway | **Simulated Redis store in tests**; Redis Lua client ready | Live Railway has no Redis service provisioned yet; falls back safely |
+| **Request Lifecycle & LangGraph Workflow** | **PASSED** (all 8 nodes, mocked LLM + fallback) | **PASSED** (`completed`, `steps=7`) | Deterministic rules + real LangGraph checkpoints | Tested low-risk completion & high-risk HITL interrupt on live Railway |
+| **Workflow Cancellation & Tool 422 Fix** | **PASSED** | **PASSED** (`200 cancelled`, `422` JSON) | Real Railway API + UI chunk verified | Live Railway OpenAPI lists `/api/v1/workflows/{workflow_id}/cancel` |
+| **HITL Approve / Reject** | **PASSED** (Approve + Reject + Defense-in-depth) | **RBAC `403` verified** for operator | Local full approval E2E; Cloud RBAC enforced | Cloud positive admin approve not executed without pre-existing admin credentials |
+| **RAG Upload & `pgvector` Retrieval** | **PASSED** (4-doc Top-1 100% eval) | **Query `200` (`no_match`) verified** | Local deterministic embeddings; Live Postgres vector query | 0 docs currently indexed on live Railway (`no_match` returned cleanly without SQL error) |
+| **Audit Logging** | **PASSED** | **PASSED** (`30` persisted events queried) | **Real PostgreSQL `audit_logs`** | Observed `knowledge.queried`, `workflow.cancelled`, `approval.requested`, `agent.*.completed` |
+| **Database Backup & Restore** | **PASSED** (`4/4` in `test_backup_recovery.py`) | N/A (avoided destructive/live restore) | Real SQLite hot backup + **mocked `pg_dump`/`pg_restore`** | Verified SHA-256 tamper detection, confirmation guard, row/FK/Alembic fidelity |
+| **Monitoring / Ticketing / Slack Alerts** | **PASSED** (`test_tools.py`, `test_qa_tool_01`) | Executed inside live workflows | **Simulated (`SimulatedOperationsAdapter`)** | Clean adapter boundary ready for PagerDuty/Slack/Jira |
+| **OpenAI Chat & Embeddings** | Mocked HTTP JSON `PASSED` | Running deterministic fallback | **Blocked** (no `OPENAI_API_KEY`) | Verified live payload schema parser with mocked `httpx.Client.post` |
+| **Local Docker Compose Stack** | **BLOCKED** | N/A | **Blocked** (no `docker` binary locally) | Verified `docker-compose.yml` YAML structure statically only |
 
 ---
 
-## 5. Bugs Discovered & Fixed During This Audit
+## 3. Phase-by-Phase Execution Evidence
 
-1. **High — Auth Rate-Limiter Bypass via Forged Bearer Header**
-   - **File:** [rate_limit.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/core/rate_limit.py)
-   - **Issue:** Unauthenticated requests to `/api/v1/auth/login` or `/api/v1/auth/register` sending varying `Authorization: Bearer <arbitrary>` headers bypassed IP-based sliding-window limits; `X-Forwarded-For` behind reverse proxies was ignored; built-in `hash()` varied across restarts.
-   - **Fix:** Always key `scope == "auth"` by leftmost `X-Forwarded-For` / `request.client.host`, and use SHA-256 hashing for authenticated non-auth rate-limit buckets. Verified by `test_qa_sec_03_rate_limit_cannot_be_bypassed_by_forged_bearer_headers`.
+### Phase 1 — Deployment of QA Fixes
+- Inspected `.gitignore` and `git status --ignored`: confirmed `.env`, `backend/forgeops_dev.db`, `node_modules/`, `dist/`, `backups/` are excluded.
+- Committed & pushed `b1dbac6` (`Fix rate limiter bypass, validation serialization, and workflow cancellation`) and `c829880` (`Add Redis distributed rate limiter and verified database backup/restore tooling`) to `https://github.com/nsatyasaichowdary1616-debugk/ForgeOps-Project.git`.
+- Verified Vercel production deployment `dpl_7Sui1E2x63LzXpQpxDyueij3NJxm` (`READY`, commit `c829880`).
+- Triggered and verified Railway deployment `d5a97a86-3fe3-48e7-a2eb-373bfd391596` (`SUCCESS`, `/api/v1/health/ready -> 200 (17.50ms)`).
 
-2. **High — HTTP 500 Serialization Crash on Tool Validation Errors**
-   - **File:** [tool_service.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/services/tool_service.py)
-   - **Issue:** Passing Pydantic v2 `exc.errors()` directly into `HTTPException(detail=...)` caused `TypeError: Object of type ValueError is not JSON serializable` (HTTP 500 crash) whenever a `@field_validator` raised `ValueError`.
-   - **Fix:** Serialize `exc.errors()` into JSON-safe `{"field", "message"}` objects and return `HTTP_422_UNPROCESSABLE_CONTENT`. Verified by `test_qa_sec_04_sqli_and_whitespace_validation_and_openapi_docs`.
+### Phase 2 — Redis Distributed Rate Limiting
+- Added `redis>=5.2.0,<6.0.0` to [requirements.txt](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/requirements.txt) and installed `redis==5.3.1`.
+- Replaced in-memory-only limiter in [rate_limit.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/core/rate_limit.py) with `DistributedRateLimiter`:
+  - Uses atomic Redis ZSET Lua script via `REDIS_URL` across multiple workers.
+  - Preserves strict IP-based bucketing (`X-Forwarded-For` leftmost IP / `request.client.host`) on `scope == "auth"` so forged `Authorization: Bearer` headers cannot bypass auth brute-force limits.
+  - Automatically falls back to thread-safe `InMemorySlidingWindowLimiter` with a 30s circuit-breaker cooldown if Redis is unconfigured or unreachable.
+- Added 3 distributed & failover tests in [test_redis_rate_limit.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/tests/test_redis_rate_limit.py) (`3 passed`).
 
-3. **Medium — Whitespace-Only RAG Queries & Tool Inputs Accepted**
-   - **Files:** [knowledge.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/schemas/knowledge.py), [ops_tools.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/tools/ops_tools.py)
-   - **Issue:** `"     "` satisfied `min_length=3`, causing empty vector lookups instead of `422` validation errors.
-   - **Fix:** Added trimming validators requiring non-whitespace content in `KnowledgeQueryRequest` and tool argument schemas. Verified by `test_qa_sec_04_sqli_and_whitespace_validation_and_openapi_docs`.
+### Phase 3 — Database Backup & Restore Tooling
+- Created [backup_db.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/scripts/backup_db.py), [restore_db.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/scripts/restore_db.py), and [BACKUP_RECOVERY.md](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/docs/BACKUP_RECOVERY.md), and included `scripts/` in [Dockerfile](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/Dockerfile).
+- Implemented credential masking (`***`), `.sha256` + `.meta.json` sidecars, retention pruning, tamper rejection, SQLite `PRAGMA integrity_check`, and mandatory `--confirm-restore` safety gate.
+- Verified end-to-end backup, corruption detection, confirmation guard, isolated DB restore (users, requests, FKs, audit logs, Alembic `6484f3a78d9f`), and mocked `pg_dump`/`pg_restore` flags in [test_backup_recovery.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/tests/test_backup_recovery.py) (`4 passed`).
 
-4. **Medium — Missing Active Workflow Cancellation & Orphaned Pending Approvals**
-   - **Files:** [workflow_service.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/services/workflow_service.py), [workflows.py](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/backend/app/api/routes/workflows.py), [apiClient.ts](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/services/apiClient.ts), [WorkflowsPage.tsx](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/pages/WorkflowsPage.tsx), [ui.tsx](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/frontend/src/components/ui.tsx)
-   - **Issue:** Workflows paused at `awaiting_approval` could not be cancelled, leaving pending approvals open indefinitely.
-   - **Fix:** Implemented `POST /api/v1/workflows/{workflow_id}/cancel`, RBAC ownership checks, cascading `cancelled` status on pending approvals & request, stale-approval `409` guard, and UI Cancel button. Verified by `test_qa_hitl_01_defense_in_depth_and_workflow_cancellation` and Playwright `qa_audit_browser.spec.ts`.
+### Phase 4 — Docker Verification
+- Executed `docker --version` and `docker compose version`: exited `1` (`docker : The term 'docker' is not recognized`). Local multi-container Docker Compose verification remains **BLOCKED** on this workstation.
+
+### Phase 5 — Post-Deploy Cloud Verification (Non-Destructive)
+- Executed live end-to-end checks against `https://forgeops-project.vercel.app` and `https://forgeops-api-production-1affd8bb.up.railway.app`:
+  - `VERCEL_HOME_STATUS: 200`, `index-BQv6wwOZ.js` -> Railway API URL present (`True`), `WorkflowsPage-CpzFqQVV.js` -> `Cancel Workflow` UI present (`True`).
+  - `RAILWAY_READY: 200` (`database: connected`, `database_dialect: postgresql`, `pgvector_active: true`), `/api/v1/workflows/{workflow_id}/cancel` present in `/openapi.json`.
+  - Isolated synthetic operator lifecycle: `register` (`201`), `login` (`200`), `auth/me` (`200`), whitespace tool args (`422` JSON), low-risk workflow (`200`, `completed`, `7` steps), high-risk workflow (`200`, `awaiting_approval`), operator approve/reject RBAC block (`403`, `403`), `workflow cancel` (`200`, `cancelled`), RAG query on Postgres (`200`, `no_match`), `audit-logs` (`200`, `30` events), `logout` + revoked `/auth/me` (`200`, `401`).
 
 ---
 
-## 6. Remaining Issues & Prioritized Remediation Plan
+## 4. Remaining Blocked / Operational Tasks
 
-1. **[P1 — Deploy] Push & Redeploy Local Security/Validation Fixes to Production**  
-   Commit and push the QA fixes (`rate_limit.py`, `tool_service.py`, `schemas/knowledge.py`, `ops_tools.py`, `workflow_service.py`, `workflows.py`, `WorkflowsPage.tsx`, tests) and verify Vercel & Railway redeployments.
-2. **[P1 — Security/Scale] Back Rate Limiter with Redis (`REDIS_URL`)**  
-   Replace or augment in-memory `SlidingWindowRateLimiter` with Redis-backed rate limiting so multi-worker/multi-replica deployments share burst limits consistently.
-3. **[P2 — Ops] Document & Automate PostgreSQL Backup and Restore Verification**  
-   Add `pg_dump` / Railway snapshot schedule + restore drill documentation to [DEPLOYMENT_CLOUD.md](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/docs/DEPLOYMENT_CLOUD.md) and [DEPLOYMENT_EC2.md](file:///c:/Users/nanda/OneDrive/Desktop/New%20folder/forgeops/docs/DEPLOYMENT_EC2.md).
-4. **[P2 — Local Infra] Run Full `docker compose up --build` Verification in Docker-Enabled Environment**  
-   Verify multi-container Postgres `pgvector` + Redis + Nginx proxy + Uvicorn stack locally once Docker Desktop is installed.
-5. **[P2 — DB Hygiene] Stamp `alembic_version` on Legacy Local `forgeops_dev.db` Before Running Alembic Against It**  
-   Because `backend/forgeops_dev.db` was created via `create_all()`, run `alembic stamp 6484f3a78d9f` before future schema upgrades on that file.
-6. **[P3 — AI/Integrations] Configure Production `OPENAI_API_KEY` & Implement Real Enterprise Adapters**  
-   Add `OPENAI_API_KEY` in production secrets to move off `deterministic_fallback`, and implement concrete `OperationsAdapter` subclasses for PagerDuty/Slack/Jira.
+1. **Docker Compose Local Run:** Install Docker Desktop and run `docker compose up -d --build` to verify local container orchestration (`postgres` + `redis` + `backend` + `frontend`).
+2. **Provision Live Redis Service on Railway:** Add a Railway Redis service and set `REDIS_URL=${{Redis.REDIS_URL}}` on `forgeops-api` so distributed multi-replica rate limiting runs in Redis rather than fallback memory.
+3. **Configure Production Secrets & Scheduled Backups:** Add `OPENAI_API_KEY` (and optional `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`) in Railway Variables, enable scheduled Railway PostgreSQL volume backups, and run `alembic stamp 6484f3a78d9f` if continuing upgrades on legacy local `backend/forgeops_dev.db`.
+4. **Replace Simulated Operations Adapter:** Implement real Slack/PagerDuty/Jira `OperationsAdapter` subclasses when external SaaS credentials are available.
