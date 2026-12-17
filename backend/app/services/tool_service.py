@@ -102,9 +102,16 @@ def execute_tool(
     try:
         parsed_args = tool.args_schema.model_validate(arguments)
     except ValidationError as exc:
+        formatted_errors = [
+            {
+                "field": ".".join(str(part) for part in err.get("loc", [])),
+                "message": err.get("msg", "Invalid tool argument."),
+            }
+            for err in exc.errors()
+        ]
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=exc.errors(),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=formatted_errors,
         ) from exc
 
     settings = get_settings()

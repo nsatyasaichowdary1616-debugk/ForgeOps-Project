@@ -14,6 +14,7 @@ const STATUS_STYLES: Record<string, string> = {
   running: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
   triaging: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
   submitted: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  cancelled: "bg-slate-500/15 text-slate-400 border-slate-500/30",
   low: "bg-slate-500/15 text-slate-300 border-slate-500/30",
   medium: "bg-sky-500/15 text-sky-300 border-sky-500/30",
   failed: "bg-rose-500/15 text-rose-300 border-rose-500/30",

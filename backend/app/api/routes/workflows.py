@@ -84,6 +84,28 @@ def get_workflow(
     return workflow_service.get_workflow_by_id(db, workflow_id)
 
 
+@router.post(
+    "/workflows/{workflow_id}/cancel",
+    response_model=WorkflowRunResponse,
+    summary="Cancel a running or awaiting-approval workflow and close pending approvals",
+)
+def cancel_workflow(
+    workflow_id: str,
+    reason: str | None = Query(default=None, max_length=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.OPERATOR, UserRole.APPROVER, UserRole.ADMIN)
+    ),
+) -> WorkflowRun:
+    """Cancel an active workflow and mark pending approvals cancelled."""
+    return workflow_service.cancel_workflow(
+        db,
+        workflow_id=workflow_id,
+        acting_user=current_user,
+        reason=reason,
+    )
+
+
 @router.get(
     "/workflows/{workflow_id}/events",
     response_model=list[AuditLogResponse],

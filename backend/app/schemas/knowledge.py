@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class KnowledgeDocumentResponse(BaseModel):
@@ -30,6 +30,14 @@ class KnowledgeQueryRequest(BaseModel):
     query: str = Field(..., min_length=3, max_length=2000)
     top_k: int = Field(default=4, ge=1, le=10)
     category: str | None = Field(default=None, max_length=64)
+
+    @field_validator("query")
+    @classmethod
+    def validate_non_blank_query(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Query must contain at least 3 non-whitespace characters.")
+        return cleaned
 
 
 class DocumentCitation(BaseModel):

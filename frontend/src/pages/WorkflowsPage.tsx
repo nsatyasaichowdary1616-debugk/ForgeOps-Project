@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GitBranch } from "lucide-react";
+import { Ban, GitBranch } from "lucide-react";
 import {
   Card,
   DataOriginBadge,
@@ -8,13 +8,19 @@ import {
   PageHeader,
   StatusBadge,
 } from "../components/ui";
+import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
 import { api, ApiError } from "../services/apiClient";
 import type { WorkflowRun } from "../types/api";
 
 export function WorkflowsPage() {
+  const { user } = useAuth();
+  const { notify } = useToast();
+  const canCancel = user?.role !== "viewer";
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [selected, setSelected] = useState<WorkflowRun | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,13 +30,33 @@ export function WorkflowsPage() {
     try {
       const res = await api.listWorkflows(status);
       setRuns(res.items);
-      if (res.items.length > 0 && !selected) {
-        setSelected(res.items[0]);
+      if (res.items.length > 0) {
+        setSelected((prev) =>
+          prev ? res.items.find((r) => r.id === prev.id) || res.items[0] : res.items[0]
+        );
+      } else {
+        setSelected(null);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load workflows.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelWorkflow = async (wf: WorkflowRun) => {
+    setCancellingId(wf.id);
+    setError(null);
+    try {
+      const updated = await api.cancelWorkflow(wf.id, "Cancelled from Workflows console");
+      notify(`Cancelled workflow ${updated.thread_id}`, "info");
+      await loadWorkflows(statusFilter);
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Failed to cancel workflow.";
+      setError(msg);
+      notify(msg, "error");
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -53,6 +79,7 @@ export function WorkflowsPage() {
             <option value="awaiting_approval">Awaiting Approval</option>
             <option value="completed">Completed</option>
             <option value="rejected">Rejected</option>
+            <option value="cancelled">Cancelled</option>
             <option value="failed">Failed</option>
           </select>
         }
@@ -115,6 +142,20 @@ export function WorkflowsPage() {
                   <div className="flex items-center gap-2">
                     <DataOriginBadge isDemo={selected.is_demo} />
                     <StatusBadge value={selected.status} />
+                    {canCancel &&
+                      (selected.status === "awaiting_approval" ||
+                        selected.status === "running") && (
+                        <button
+                          onClick={() => void handleCancelWorkflow(selected)}
+                          disabled={cancellingId === selected.id}
+                          className="flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          {cancellingId === selected.id
+                            ? "Cancelling..."
+                            : "Cancel Workflow"}
+                        </button>
+                      )}
                   </div>
                 </div>
 

@@ -1,6 +1,7 @@
 """Sliding-window API rate limiting with optional Redis backend and in-memory fallback."""
 
 from collections import defaultdict, deque
+import hashlib
 import logging
 import threading
 import time
@@ -62,13 +63,14 @@ def rate_limit(
         if limit <= 0:
             return
 
-        client_host = request.client.host if request.client else "unknown"
+        forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        client_host = forwarded or (request.client.host if request.client else "unknown")
         auth_header = request.headers.get("Authorization", "")
-        identity = (
-            f"bearer:{hash(auth_header)}"
-            if auth_header.startswith("Bearer ")
-            else f"ip:{client_host}"
-        )
+        if scope != "auth" and auth_header.startswith("Bearer "):
+            digest = hashlib.sha256(auth_header.encode("utf-8")).hexdigest()[:16]
+            identity = f"bearer:{digest}"
+        else:
+            identity = f"ip:{client_host}"
         bucket_key = f"{scope}:{identity}"
         allowed, retry_after = rate_limiter.check(
             bucket_key,

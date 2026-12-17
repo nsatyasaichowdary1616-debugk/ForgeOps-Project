@@ -190,6 +190,13 @@ export const api = {
     request<PaginatedResponse<WorkflowRun>>(
       `/workflows${status && status !== "all" ? `?status=${status}` : ""}`
     ),
+  cancelWorkflow: (workflowId: string, reason?: string) =>
+    request<WorkflowRun>(
+      `/workflows/${workflowId}/cancel${
+        reason ? `?reason=${encodeURIComponent(reason)}` : ""
+      }`,
+      { method: "POST" }
+    ),
   listAgents: () => request<AgentStatus[]>("/agents/status"),
 
   // Approvals

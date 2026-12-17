@@ -1,0 +1,312 @@
+{
+  "project": "ForgeOps",
+  "audit_date": "2026-12-17",
+  "git_checkpoint": "qa-checkpoint-pre-audit (d0ce1eb)",
+  "classification": "Fully tested local application; cloud production live with local QA fixes pending deploy and ops hardening",
+  "summary": {
+    "total_cataloged": 48,
+    "executed": 45,
+    "passed": 45,
+    "failed": 0,
+    "skipped": 0,
+    "blocked": 3,
+    "pass_rate_executed_pct": 100.0,
+    "pass_rate_total_pct": 93.75
+  },
+  "suites": [
+    {
+      "name": "backend_pytest",
+      "command": "python -m pytest -v -s",
+      "cwd": "backend",
+      "executed": 37,
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 37.45,
+      "status": "PASSED"
+    },
+    {
+      "name": "frontend_vitest",
+      "command": "npm.cmd test",
+      "cwd": "frontend",
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 5.06,
+      "status": "PASSED"
+    },
+    {
+      "name": "frontend_production_build",
+      "command": "npm.cmd run build",
+      "cwd": "frontend",
+      "executed": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 6.31,
+      "status": "PASSED"
+    },
+    {
+      "name": "playwright_browser_e2e",
+      "command": "npx.cmd playwright test --reporter=list",
+      "cwd": "frontend",
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 14.4,
+      "status": "PASSED"
+    },
+    {
+      "name": "live_cloud_readonly_smoke",
+      "command": "curl.exe health checks on Vercel and Railway",
+      "cwd": ".",
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASSED"
+    }
+  ],
+  "tests": [
+    {
+      "test_id": "QA-DB-01",
+      "name": "test_qa_db_01_sqlite_restart_persistence_and_langgraph_resume",
+      "category": "Database & Persistence",
+      "description": "Verify Alembic migration, SQLite persistence, and LangGraph checkpoint resume across simulated backend restart.",
+      "preconditions": "Isolated temporary SQLite DB migrated with alembic upgrade head",
+      "steps": "Create admin, ingest runbook, start high-risk workflow to HITL interrupt, dispose engine, start fresh engine/app, approve and verify completion.",
+      "expected": "Records and checkpoints survive restart and workflow resumes to completed with final_report.",
+      "actual": "Passed cleanly; checkpoints >= 2, alembic_version == 6484f3a78d9f.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-DB-02",
+      "name": "test_qa_db_02_transaction_rollback_and_foreign_key_integrity",
+      "category": "Database & Persistence",
+      "description": "Verify foreign key constraints and transaction rollback.",
+      "preconditions": "Isolated DB session with PRAGMA foreign_keys=ON",
+      "steps": "Insert OperationalRequest with non-existent submitted_by, catch IntegrityError, rollback.",
+      "expected": "Commit fails cleanly and rollback preserves existing user without orphaned request.",
+      "actual": "IntegrityError caught, rollback succeeded cleanly.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-SEC-01",
+      "name": "test_qa_sec_01_expired_tampered_and_wrong_type_jwts",
+      "category": "Authentication & Security",
+      "description": "Verify expired, malformed, and tampered JWTs are rejected.",
+      "preconditions": "Valid admin token and expired token",
+      "steps": "Call GET /api/v1/auth/me without token, with malformed JWT, with tampered signature, and with expired JWT.",
+      "expected": "All unauthorized requests return HTTP 401.",
+      "actual": "All 4 calls returned HTTP 401.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-SEC-02",
+      "name": "test_qa_sec_02_role_escalation_and_sensitive_data_exposure",
+      "category": "Authentication & Security",
+      "description": "Verify operator cannot escalate role or access admin user APIs and hashed_password is never exposed.",
+      "preconditions": "Self-registered operator and admin account",
+      "steps": "Attempt PATCH /users/{id}/role, GET /users, POST /users as operator; inspect JSON fields.",
+      "expected": "Operator receives 403 Forbidden; user payloads omit hashed_password.",
+      "actual": "All escalation attempts returned 403; no password hashes exposed.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-SEC-03",
+      "name": "test_qa_sec_03_rate_limit_cannot_be_bypassed_by_forged_bearer_headers",
+      "category": "Authentication & Security",
+      "description": "Verify forged Authorization Bearer headers cannot bypass /auth/login rate limiting.",
+      "preconditions": "RATE_LIMIT_ENABLED=true, RATE_LIMIT_AUTH_PER_MINUTE=3",
+      "steps": "Send 4 rapid login attempts with distinct Authorization: Bearer forged-attacker-token-{i} headers.",
+      "expected": "First 3 return 401; 4th is rate-limited with 429.",
+      "actual": "Observed statuses [401, 401, 401, 429].",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-SEC-04",
+      "name": "test_qa_sec_04_sqli_and_whitespace_validation_and_openapi_docs",
+      "category": "Authentication & Security",
+      "description": "Verify SQL injection search strings are safe, whitespace-only queries/tool args return 422, and OpenAPI docs load.",
+      "preconditions": "Authenticated admin client",
+      "steps": "Search requests with SQLi payload; query RAG with spaces; execute tool with spaces; GET /docs and /openapi.json.",
+      "expected": "SQLi neutralized (200 empty), whitespace payloads return 422 JSON cleanly, docs return 200.",
+      "actual": "Passed after fixing JSON-serialization crash in tool_service.py.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-AI-01",
+      "name": "test_qa_ai_01_mocked_openai_workflow_and_duplicate_run_guard",
+      "category": "Agentic AI & LangGraph",
+      "description": "Verify full LangGraph workflow using mocked OpenAI structured JSON outputs and duplicate start guard.",
+      "preconditions": "Monkeypatched httpx.Client.post returning valid schema JSON",
+      "steps": "Submit low-risk request, trigger workflow run, verify llm_structured modes, re-trigger workflow.",
+      "expected": "First run completes cleanly with llm_structured mode; duplicate run returns 409 Conflict.",
+      "actual": "Workflow completed with llm_structured mode; duplicate start returned 409.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-AI-02",
+      "name": "test_qa_ai_02_max_workflow_steps_guard",
+      "category": "Agentic AI & LangGraph",
+      "description": "Verify workflow terminates cleanly when MAX_WORKFLOW_STEPS is exceeded.",
+      "preconditions": "MAX_WORKFLOW_STEPS=2",
+      "steps": "Submit request and run workflow.",
+      "expected": "Workflow halts safely and persists status=failed with error_message.",
+      "actual": "status=failed persisted with MAX_WORKFLOW_STEPS error message.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-RAG-01",
+      "name": "test_qa_rag_01_corrupted_pdf_empty_txt_and_eval_dataset",
+      "category": "RAG & Knowledge Center",
+      "description": "Verify invalid/corrupted document rejection and 4-document Top-1 retrieval accuracy & citation grounding.",
+      "preconditions": "4 distinct domain knowledge documents indexed",
+      "steps": "Upload corrupted PDF and blank TXT; ingest 4 evaluation runbooks; query 4 matching operational questions.",
+      "expected": "Bad files rejected with 422; 4/4 queries retrieve expected source Top-1 and cite it.",
+      "actual": "422 on invalid docs; 4/4 Top-1 retrieval accuracy with cited filenames.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-HITL-01",
+      "name": "test_qa_hitl_01_defense_in_depth_and_workflow_cancellation",
+      "category": "Human-in-the-Loop Approval",
+      "description": "Verify execution_node refuses unapproved execution and workflow cancellation closes pending approvals.",
+      "preconditions": "Owner operator and admin users; workflow paused at approval_gate",
+      "steps": "Call execution_node directly without approval; verify non-owner cancel returns 403; cancel as owner; try stale approve.",
+      "expected": "execution_node raises RuntimeError; owner cancel sets workflow and pending approval cancelled; stale approve returns 409.",
+      "actual": "Verified RuntimeError, 403 isolation, cancelled status, 409 stale approval guard, 0 tickets created.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-TOOL-01",
+      "name": "test_qa_tool_01_retries_idempotency_conflict_and_viewer_block",
+      "category": "Tool Execution",
+      "description": "Verify retryable tool failures retry up to MAX_AGENT_RETRIES, cross-tool idempotency conflicts, and viewer RBAC block.",
+      "preconditions": "SimulatedOperationsAdapter patched for 2 transient failures then recovery",
+      "steps": "Execute service_health_check with Idempotency-Key; reuse key on different tool; execute as viewer.",
+      "expected": "Tool succeeds on retry_attempt=2; cross-tool key returns 409; viewer returns 403.",
+      "actual": "Observed retry_attempt=2 success, 409 conflict, 403 viewer block.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-PERF-01",
+      "name": "test_qa_perf_01_latency_baselines_and_concurrent_reads",
+      "category": "Performance & Concurrency",
+      "description": "Measure latency for readiness, RAG query, LangGraph workflow, and 8 concurrent dashboard reads.",
+      "preconditions": "Isolated file-backed SQLite DB with per-request sessions",
+      "steps": "Time readiness, RAG query, low-risk workflow execution, and 8 concurrent GET /dashboard/summary requests.",
+      "expected": "All succeed within SLA with zero DB locking/thread errors.",
+      "actual": "health_ready_ms=3.0, rag_query_ms=26.33, workflow_run_ms=470.98, concurrent_8x_dashboard_ms=132.76.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-E2E-01",
+      "name": "forgeops.spec.ts Full-Stack Browser Journey",
+      "category": "Real Browser E2E",
+      "description": "Login, invalid login check, reload persistence, 10-module navigation, RAG upload/query/delete, Request CRUD, HITL approve & reject, tools, audit modal, Settings AI/users, logout.",
+      "preconditions": "Isolated temp SQLite DB + local uvicorn :8000 + vite :5173 + headless Chrome",
+      "steps": "Execute Playwright journey.",
+      "expected": "All assertions pass with 0 page/server errors.",
+      "actual": "Passed in 9.1s.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-E2E-02",
+      "name": "qa_audit_browser.spec.ts Extended Browser Audit",
+      "category": "Real Browser E2E",
+      "description": "Deep protected-route redirect, load latency timing, operator registration RBAC, Workflows page Cancel Workflow UI, mobile 390x844 viewport responsiveness.",
+      "preconditions": "Isolated temp SQLite DB + local uvicorn :8000 + vite :5173 + headless Chrome",
+      "steps": "Navigate /workflows logged out, measure load timing, register operator, submit/run/cancel workflow, verify mobile width.",
+      "expected": "Passes with <= 2px horizontal overflow and 0 console/page/5xx errors.",
+      "actual": "Passed in 3.7s; domContentLoadedMs=154, loadEventMs=165.",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-PROD-01",
+      "name": "Live Vercel & Railway Production Health Check",
+      "category": "Production & Deployment",
+      "description": "Non-destructive read-only HTTP verification of deployed Vercel frontend and Railway backend + pgvector DB.",
+      "preconditions": "Deployed production services on Vercel and Railway",
+      "steps": "GET https://forgeops-project.vercel.app and GET https://forgeops-api-production-1affd8bb.up.railway.app/api/v1/health/ready.",
+      "expected": "Both return 200 OK with database=connected and pgvector_active=true.",
+      "actual": "Vercel 200 OK (0.706s); Railway 200 OK (2.408s, pgvector_active=true).",
+      "status": "PASSED"
+    },
+    {
+      "test_id": "QA-BLK-01",
+      "name": "Local Docker Compose Stack Execution",
+      "category": "Docker & Infrastructure",
+      "description": "Start postgres, redis, backend, frontend via docker compose up.",
+      "preconditions": "Docker Desktop / Docker CLI installed locally",
+      "steps": "Check docker and docker compose availability.",
+      "expected": "All 4 containers start healthy.",
+      "actual": "Blocked: docker CLI is not installed on this Windows workstation.",
+      "status": "BLOCKED"
+    },
+    {
+      "test_id": "QA-BLK-02",
+      "name": "Live OpenAI API Integration Test",
+      "category": "Agentic AI & RAG",
+      "description": "Execute live OpenAI Chat Completions and text-embedding-3-small calls.",
+      "preconditions": "Non-empty valid OPENAI_API_KEY",
+      "steps": "Checked .env keys without exposing values.",
+      "expected": "OpenAI live responses pass.",
+      "actual": "Blocked: OPENAI_API_KEY is empty in local .env (verified deterministic fallbacks & mocked HTTP instead).",
+      "status": "BLOCKED"
+    },
+    {
+      "test_id": "QA-BLK-03",
+      "name": "Real External ITSM / Notification Integrations",
+      "category": "Tool Execution",
+      "description": "Dispatch live Slack/PagerDuty/Jira calls.",
+      "preconditions": "External Slack/PagerDuty/Jira webhooks & adapter implementations",
+      "steps": "Inspected SimulatedOperationsAdapter.",
+      "expected": "External API actions succeed.",
+      "actual": "Blocked/Simulated: uses deterministic SimulatedOperationsAdapter.",
+      "status": "BLOCKED"
+    }
+  ],
+  "performance": {
+    "frontend_main_chunk_kb": 18.42,
+    "frontend_main_chunk_gzip_kb": 6.18,
+    "frontend_charts_vendor_kb": 385.81,
+    "frontend_react_vendor_kb": 163.89,
+    "browser_dom_content_loaded_ms": 154,
+    "browser_load_event_ms": 165,
+    "backend_health_ready_ms": 3.0,
+    "backend_rag_query_ms": 26.33,
+    "backend_workflow_run_ms": 470.98,
+    "backend_concurrent_8x_dashboard_ms": 132.76,
+    "live_vercel_ttfb_ms": 706,
+    "live_railway_ready_ms": 2408
+  },
+  "bugs_fixed": [
+    {
+      "id": "BUG-01",
+      "severity": "High",
+      "file": "backend/app/core/rate_limit.py",
+      "summary": "Prevented forged Authorization Bearer header bypass on auth rate limiter and added X-Forwarded-For + SHA-256 bucketing."
+    },
+    {
+      "id": "BUG-02",
+      "severity": "High",
+      "file": "backend/app/services/tool_service.py",
+      "summary": "Fixed TypeError 500 crash when Pydantic ValidationError ctx contained ValueError; serialized errors cleanly as HTTP 422."
+    },
+    {
+      "id": "BUG-03",
+      "severity": "Medium",
+      "file": "backend/app/schemas/knowledge.py, backend/app/tools/ops_tools.py",
+      "summary": "Added strip + min non-whitespace validators so blank spaces in RAG queries and tool args are rejected with 422."
+    },
+    {
+      "id": "BUG-04",
+      "severity": "Medium",
+      "file": "backend/app/services/workflow_service.py, backend/app/api/routes/workflows.py, frontend/src/pages/WorkflowsPage.tsx, frontend/src/services/apiClient.ts, frontend/src/components/ui.tsx",
+      "summary": "Added POST /api/v1/workflows/{workflow_id}/cancel endpoint, pending approval cancellation cascade, stale approval 409 guard, and Cancel Workflow UI button."
+    }
+  ]
+}

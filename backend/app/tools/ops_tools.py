@@ -3,7 +3,7 @@
 from typing import Any, Literal
 import uuid
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.integrations.simulated_ops import get_operations_adapter
@@ -11,9 +11,21 @@ from app.models.tool import IncidentTicket
 from app.tools.base import BaseTool, ToolExecutionError, ToolRiskLevel
 
 
+def _strip_required(value: str, *, min_len: int, field_name: str) -> str:
+    cleaned = value.strip()
+    if len(cleaned) < min_len:
+        raise ValueError(f"{field_name} must contain at least {min_len} non-whitespace characters.")
+    return cleaned
+
+
 # --- 1. Service Health Check ---
 class ServiceHealthCheckArgs(BaseModel):
     service_name: str = Field(..., min_length=2, max_length=100)
+
+    @field_validator("service_name")
+    @classmethod
+    def validate_service_name(cls, v: str) -> str:
+        return _strip_required(v, min_len=2, field_name="service_name")
 
 
 class ServiceHealthCheckTool(BaseTool):
@@ -34,6 +46,11 @@ class ApplicationLogSearchArgs(BaseModel):
     query: str | None = Field(default=None, max_length=200)
     level: Literal["INFO", "WARN", "ERROR"] | None = None
     limit: int = Field(default=10, ge=1, le=50)
+
+    @field_validator("service_name")
+    @classmethod
+    def validate_service_name(cls, v: str) -> str:
+        return _strip_required(v, min_len=2, field_name="service_name")
 
 
 class ApplicationLogSearchTool(BaseTool):
@@ -83,6 +100,21 @@ class IncidentTicketCreateArgs(BaseModel):
     severity: Literal["low", "medium", "high", "critical"] = "medium"
     assignee: str | None = Field(default=None, max_length=120)
     linked_request_id: str | None = Field(default=None, max_length=36)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str) -> str:
+        return _strip_required(v, min_len=5, field_name="title")
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, v: str) -> str:
+        return _strip_required(v, min_len=10, field_name="description")
+
+    @field_validator("service_name")
+    @classmethod
+    def validate_service_name(cls, v: str) -> str:
+        return _strip_required(v, min_len=2, field_name="service_name")
 
 
 class IncidentTicketCreateTool(BaseTool):
@@ -167,6 +199,21 @@ class NotificationDispatchArgs(BaseModel):
     subject: str = Field(..., min_length=3, max_length=200)
     message: str = Field(..., min_length=5, max_length=2000)
     severity: Literal["info", "warning", "critical"] = "info"
+
+    @field_validator("recipient")
+    @classmethod
+    def validate_recipient(cls, v: str) -> str:
+        return _strip_required(v, min_len=2, field_name="recipient")
+
+    @field_validator("subject")
+    @classmethod
+    def validate_subject(cls, v: str) -> str:
+        return _strip_required(v, min_len=3, field_name="subject")
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, v: str) -> str:
+        return _strip_required(v, min_len=5, field_name="message")
 
 
 class NotificationDispatchTool(BaseTool):

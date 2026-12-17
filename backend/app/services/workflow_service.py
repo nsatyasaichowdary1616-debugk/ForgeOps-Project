@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.agents.context import current_session_factory_ctx
 from app.agents.graph import forgeops_graph
+from app.core.security import UserRole
 from app.models.audit import AuditLog
 from app.models.request import OperationalRequest, RequestStatus
 from app.models.user import User
@@ -276,6 +277,12 @@ def decide_approval(
             detail="Associated workflow run or operational request not found.",
         )
 
+    if wf_run.status == "cancelled" or req.status == RequestStatus.CANCELLED.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot decide approval for a cancelled workflow.",
+        )
+
     approval.status = "approved" if approved else "rejected"
     approval.decided_by = acting_user.id
     approval.decided_by_email = acting_user.email
@@ -381,6 +388,77 @@ def get_workflow_by_id(db: Session, workflow_id: str) -> WorkflowRun:
             detail="Workflow run not found.",
         )
     return wf
+
+
+def cancel_workflow(
+    db: Session,
+    *,
+    workflow_id: str,
+    acting_user: User,
+    reason: str | None = None,
+) -> WorkflowRun:
+    """Cancel an active or awaiting-approval workflow and any pending approvals."""
+    wf_run = get_workflow_by_id(db, workflow_id)
+    req = request_service.get_request_by_id(db, wf_run.request_id)
+
+    is_privileged = acting_user.role in {UserRole.ADMIN.value, UserRole.APPROVER.value}
+    if not is_privileged and req.submitted_by != acting_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the request submitter, an Approver, or an Admin can cancel this workflow.",
+        )
+
+    if wf_run.status not in {"running", "awaiting_approval"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot cancel workflow in '{wf_run.status}' status.",
+        )
+
+    note = reason.strip() if reason and reason.strip() else "Workflow cancelled by authorized user."
+    now = _utcnow()
+    wf_run.status = "cancelled"
+    wf_run.completed_at = now
+    req.status = RequestStatus.CANCELLED.value
+    _append_request_history(
+        req,
+        status_value=RequestStatus.CANCELLED.value,
+        actor=acting_user.email,
+        note=note,
+    )
+
+    pending_approvals = (
+        db.query(ApprovalRequest)
+        .filter(
+            ApprovalRequest.workflow_run_id == wf_run.id,
+            ApprovalRequest.status == "pending",
+        )
+        .all()
+    )
+    for approval in pending_approvals:
+        approval.status = "cancelled"
+        approval.decided_by = acting_user.id
+        approval.decided_by_email = acting_user.email
+        approval.decision_comment = note
+        approval.decided_at = now
+
+    audit_service.record_event(
+        db,
+        event_type="workflow.cancelled",
+        resource_type="workflow",
+        resource_id=wf_run.id,
+        actor_id=acting_user.id,
+        actor_email=acting_user.email,
+        details={
+            "request_id": req.id,
+            "request_code": req.request_code,
+            "cancelled_approvals": len(pending_approvals),
+            "reason": note,
+        },
+        commit=False,
+    )
+    db.commit()
+    db.refresh(wf_run)
+    return wf_run
 
 
 def list_approvals(
