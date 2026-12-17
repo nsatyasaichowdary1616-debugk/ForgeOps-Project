@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, Search, X } from "lucide-react";
+import { RefreshCw, ScrollText, Search, X } from "lucide-react";
 import {
   Card,
+  EmptyState,
   ErrorBanner,
   LoadingState,
   PageHeader,
@@ -43,12 +44,13 @@ export function AuditLogsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Compliance & Traceability"
         title="Immutable Audit Logs"
-        subtitle="Cryptographically ordered trail of user authentication, AI agent transitions, tool calls, and approvals."
+        subtitle="Chronological trail of authentication, LangGraph agent transitions, tool invocations, and HITL approvals."
         actions={
           <button
             onClick={() => void loadLogs()}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+            className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0C1220] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-blue-500/35 hover:text-slate-100"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -66,13 +68,13 @@ export function AuditLogsPage() {
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void loadLogs()}
               placeholder="Search event type, actor email, or resource ID..."
-              className="w-full rounded-lg border border-slate-800 bg-[#080B11] py-2 pl-9 pr-3 text-xs text-slate-100 outline-none focus:border-cyan-500/60"
+              className="w-full rounded-xl border border-white/[0.08] bg-[#060911] py-2 pl-9 pr-3 text-xs text-slate-100 outline-none focus:border-blue-500/60"
             />
           </div>
           <select
             value={resourceType}
             onChange={(e) => setResourceType(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-xs text-slate-200"
+            className="rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2 text-xs text-slate-200"
           >
             <option value="all">All Resources</option>
             <option value="request">Request</option>
@@ -86,7 +88,7 @@ export function AuditLogsPage() {
           <select
             value={actorType}
             onChange={(e) => setActorType(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-xs text-slate-200"
+            className="rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2 text-xs text-slate-200"
           >
             <option value="all">All Actors</option>
             <option value="user">User</option>
@@ -95,7 +97,7 @@ export function AuditLogsPage() {
           </select>
           <button
             onClick={() => void loadLogs()}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700"
+            className="rounded-xl border border-white/[0.1] bg-white/[0.05] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
           >
             Filter
           </button>
@@ -104,11 +106,19 @@ export function AuditLogsPage() {
 
       <Card className="overflow-hidden">
         {loading ? (
-          <LoadingState label="Loading audit log records..." />
+          <div className="p-5">
+            <LoadingState label="Loading audit log records..." />
+          </div>
+        ) : logs.length === 0 ? (
+          <EmptyState
+            icon={<ScrollText className="h-5 w-5" />}
+            title="No audit logs found"
+            description="Adjust filters or perform platform actions to inspect audited records."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 bg-[#0B0F17] text-[11px] uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-white/[0.06] bg-[#060911]/70 text-[10px] uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Event Type</th>
@@ -118,32 +128,32 @@ export function AuditLogsPage() {
                   <th className="px-4 py-3">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-white/[0.05]">
                 {logs.map((ev) => (
                   <tr
                     key={ev.id}
                     onClick={() => setSelected(ev)}
-                    className="cursor-pointer hover:bg-slate-800/30"
+                    className="cursor-pointer transition-colors hover:bg-white/[0.03]"
                   >
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-slate-400">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-slate-400">
                       {new Date(ev.created_at).toLocaleString()}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-cyan-300">
+                    <td className="px-4 py-3 font-mono text-blue-300">
                       {ev.event_type}
                     </td>
-                    <td className="px-4 py-2.5 text-slate-300">
+                    <td className="px-4 py-3 text-slate-300">
                       <span className="font-mono text-[11px] text-slate-500">
                         [{ev.actor_type}]
                       </span>{" "}
                       {ev.actor_email || "-"}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
                       {ev.resource_type}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3">
                       <StatusBadge value={ev.status} />
                     </td>
-                    <td className="max-w-xs truncate px-4 py-2.5 font-mono text-[11px] text-slate-400">
+                    <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-slate-400">
                       {JSON.stringify(ev.details)}
                     </td>
                   </tr>
@@ -155,34 +165,34 @@ export function AuditLogsPage() {
       </Card>
 
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-[#0F141E] p-6 text-xs">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="font-mono text-sm font-semibold text-cyan-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#0C1220] p-6 text-xs shadow-glass">
+            <div className="mb-4 flex items-center justify-between border-b border-white/[0.06] pb-3">
+              <span className="font-mono text-sm font-semibold text-blue-300">
                 {selected.event_type}
               </span>
               <button
                 onClick={() => setSelected(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mb-4 space-y-1.5 text-slate-300">
+            <div className="mb-4 space-y-2 rounded-xl border border-white/[0.06] bg-[#060911]/85 p-3.5 text-slate-300">
               <p>
-                Actor: <span className="font-mono">{selected.actor_email || selected.actor_type}</span>
+                Actor: <span className="font-mono text-slate-100">{selected.actor_email || selected.actor_type}</span>
               </p>
               <p>
-                Resource: <span className="font-mono">{selected.resource_type} ({selected.resource_id || "n/a"})</span>
+                Resource: <span className="font-mono text-slate-100">{selected.resource_type} ({selected.resource_id || "n/a"})</span>
               </p>
               <p>
-                Correlation ID: <span className="font-mono">{selected.correlation_id || "n/a"}</span>
+                Correlation ID: <span className="font-mono text-violet-300">{selected.correlation_id || "n/a"}</span>
               </p>
               <p>
-                Timestamp: <span className="font-mono">{new Date(selected.created_at).toISOString()}</span>
+                Timestamp: <span className="font-mono text-slate-400">{new Date(selected.created_at).toISOString()}</span>
               </p>
             </div>
-            <pre className="max-h-64 overflow-auto rounded-lg border border-slate-800 bg-[#080B11] p-3 font-mono text-[11px] text-emerald-300">
+            <pre className="max-h-64 overflow-auto rounded-xl border border-white/[0.08] bg-[#060911] p-3.5 font-mono text-[11px] leading-relaxed text-emerald-300">
               {JSON.stringify(selected.details, null, 2)}
             </pre>
           </div>

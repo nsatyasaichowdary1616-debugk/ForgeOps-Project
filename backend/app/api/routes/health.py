@@ -101,7 +101,7 @@ def verify_ai_connectivity(
             chat_resp.raise_for_status()
             llm_ok = bool(chat_resp.json()["choices"][0]["message"]["content"])
     except Exception as exc:
-        errors.append(f"LLM check failed: {exc}")
+        errors.append(f"LLM check failed: {type(exc).__name__}")
 
     try:
         with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
@@ -116,7 +116,7 @@ def verify_ai_connectivity(
             emb_resp.raise_for_status()
             embeddings_ok = len(emb_resp.json()["data"][0]["embedding"]) > 0
     except Exception as exc:
-        errors.append(f"Embeddings check failed: {exc}")
+        errors.append(f"Embeddings check failed: {type(exc).__name__}")
 
     return {
         "status": "connected" if (llm_ok and embeddings_ok) else "failed",

@@ -3,7 +3,7 @@
 from collections import defaultdict
 from typing import Literal
 
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -38,8 +38,17 @@ def _apply_scope(query, model, data_scope: Literal["all", "live", "demo"]):
 
 
 def _build_execution_metrics(db: Session) -> ExecutionMetricsSummary:
-    executions = db.query(ToolExecution).all()
-    total = len(executions)
+    row = db.query(
+        func.count(ToolExecution.id),
+        func.coalesce(
+            func.sum(case((ToolExecution.status == "success", 1), else_=0)),
+            0,
+        ),
+        func.coalesce(func.avg(ToolExecution.duration_ms), 0.0),
+        func.coalesce(func.sum(ToolExecution.retry_attempt), 0),
+    ).one()
+
+    total = int(row[0] or 0)
     if total == 0:
         return ExecutionMetricsSummary(
             total_tool_executions=0,
@@ -50,10 +59,10 @@ def _build_execution_metrics(db: Session) -> ExecutionMetricsSummary:
             total_retries=0,
         )
 
-    success_cnt = sum(1 for e in executions if e.status == "success")
+    success_cnt = int(row[1] or 0)
     failed_cnt = total - success_cnt
-    avg_dur = round(sum(float(e.duration_ms) for e in executions) / total, 2)
-    retries = sum(int(e.retry_attempt) for e in executions)
+    avg_dur = round(float(row[2] or 0.0), 2)
+    retries = int(row[3] or 0)
     return ExecutionMetricsSummary(
         total_tool_executions=total,
         successful_executions=success_cnt,
@@ -70,17 +79,27 @@ def get_dashboard_summary(
     data_scope: Literal["all", "live", "demo"] = "all",
 ) -> DashboardSummaryResponse:
     """Build real-time Command Center overview metrics and feeds."""
-    wf_query = _apply_scope(db.query(WorkflowRun), WorkflowRun, data_scope)
+    # Fetch only lightweight columns instead of large state_snapshot / final_report JSON blobs
+    wf_query = _apply_scope(
+        db.query(WorkflowRun.status, WorkflowRun.started_at),
+        WorkflowRun,
+        data_scope,
+    )
     workflows = wf_query.order_by(WorkflowRun.started_at.desc()).all()
 
     total_wf = len(workflows)
-    active_wf = sum(1 for w in workflows if w.status in {"running", "awaiting_approval"})
-    completed_wf = sum(1 for w in workflows if w.status == "completed")
-    failed_wf = sum(1 for w in workflows if w.status == "failed")
-    rejected_wf = sum(1 for w in workflows if w.status == "rejected")
+    active_wf = sum(1 for st, _ in workflows if st in {"running", "awaiting_approval"})
+    completed_wf = sum(1 for st, _ in workflows if st == "completed")
+    failed_wf = sum(1 for st, _ in workflows if st == "failed")
+    rejected_wf = sum(1 for st, _ in workflows if st == "rejected")
 
-    live_wf_count = db.query(WorkflowRun).filter(WorkflowRun.is_demo.is_(False)).count()
-    demo_wf_count = db.query(WorkflowRun).filter(WorkflowRun.is_demo.is_(True)).count()
+    scope_counts = dict(
+        db.query(WorkflowRun.is_demo, func.count(WorkflowRun.id))
+        .group_by(WorkflowRun.is_demo)
+        .all()
+    )
+    live_wf_count = int(scope_counts.get(False, 0))
+    demo_wf_count = int(scope_counts.get(True, 0))
 
     pending_approvals_q = _apply_scope(
         db.query(ApprovalRequest).filter(ApprovalRequest.status == "pending"),
@@ -100,11 +119,11 @@ def get_dashboard_summary(
     buckets: dict[str, dict[str, int]] = defaultdict(
         lambda: {"completed": 0, "awaiting_approval": 0, "failed": 0, "rejected": 0}
     )
-    for wf in workflows:
-        day_label = wf.started_at.strftime("%Y-%m-%d")
-        if wf.status in buckets[day_label]:
-            buckets[day_label][wf.status] += 1
-        elif wf.status == "running":
+    for wf_status, wf_started_at in workflows:
+        day_label = wf_started_at.strftime("%Y-%m-%d")
+        if wf_status in buckets[day_label]:
+            buckets[day_label][wf_status] += 1
+        elif wf_status == "running":
             buckets[day_label]["awaiting_approval"] += 1
 
     timeline = [
@@ -171,25 +190,36 @@ def get_dashboard_summary(
 
 def get_observability_metrics(db: Session) -> ObservabilityMetricsResponse:
     """Compute granular tool latency, failure tracking, and audit event metrics."""
-    executions = db.query(ToolExecution).all()
-    grouped: dict[str, list[ToolExecution]] = defaultdict(list)
-    for ex in executions:
-        grouped[ex.tool_name].append(ex)
+    grouped_rows = (
+        db.query(
+            ToolExecution.tool_name,
+            func.count(ToolExecution.id),
+            func.coalesce(
+                func.sum(case((ToolExecution.status == "success", 1), else_=0)),
+                0,
+            ),
+            func.coalesce(func.avg(ToolExecution.duration_ms), 0.0),
+            func.coalesce(func.max(ToolExecution.duration_ms), 0.0),
+            func.coalesce(func.sum(ToolExecution.retry_attempt), 0),
+        )
+        .group_by(ToolExecution.tool_name)
+        .order_by(ToolExecution.tool_name.asc())
+        .all()
+    )
 
     tool_breakdown: list[ToolBreakdownItem] = []
-    for tool_name, rows in sorted(grouped.items()):
-        total = len(rows)
-        ok = sum(1 for r in rows if r.status == "success")
-        durations = [float(r.duration_ms) for r in rows]
+    for tool_name, total_raw, ok_raw, avg_raw, max_raw, retries_raw in grouped_rows:
+        total = int(total_raw or 0)
+        ok = int(ok_raw or 0)
         tool_breakdown.append(
             ToolBreakdownItem(
                 tool_name=tool_name,
                 total_calls=total,
                 success_count=ok,
                 failure_count=total - ok,
-                avg_duration_ms=round(sum(durations) / total, 2),
-                max_duration_ms=round(max(durations), 2),
-                total_retries=sum(int(r.retry_attempt) for r in rows),
+                avg_duration_ms=round(float(avg_raw or 0.0), 2),
+                max_duration_ms=round(float(max_raw or 0.0), 2),
+                total_retries=int(retries_raw or 0),
             )
         )
 

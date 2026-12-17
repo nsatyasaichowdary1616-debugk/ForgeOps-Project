@@ -46,8 +46,10 @@ def build_engine(database_url: str) -> Engine:
     return create_engine(
         database_url,
         pool_pre_ping=True,
+        pool_recycle=1800,
         pool_size=10,
         max_overflow=20,
+        connect_args={"connect_timeout": 10},
         future=True,
     )
 

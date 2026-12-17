@@ -121,6 +121,25 @@ def policy_node(state: ForgeOpsState) -> dict:
         if llm_policy is not None:
             policy_result = llm_policy.model_dump()
             policy_result["mode"] = "llm_structured"
+            # Server-side policy guardrail: an LLM may never auto-approve write tools,
+            # high/critical severity, degraded services, or elevated risk scores.
+            intake = state.get("intake_result") or {}
+            investigation = state.get("investigation_result") or {}
+            svc_status = (investigation.get("service_health") or {}).get("status", "unknown")
+            priority = intake.get("classified_priority") or state.get("priority", "medium")
+            category = intake.get("classified_category") or state.get("category", "incident")
+            has_write_actions = len(policy_result.get("proposed_actions") or []) > 0
+            if policy_result.get("verdict") == "auto_approve" and (
+                has_write_actions
+                or priority in {"high", "critical"}
+                or category in {"incident", "security", "deployment", "access"}
+                or svc_status in {"degraded", "down"}
+                or float(policy_result.get("risk_score", 0.0)) >= 0.6
+            ):
+                policy_result["verdict"] = "require_approval"
+                policy_result["reason"] = (
+                    f"{policy_result['reason']} [Enforced server-side HITL guardrail]"
+                ).strip()
         else:
             policy_result = _deterministic_policy(state)
 

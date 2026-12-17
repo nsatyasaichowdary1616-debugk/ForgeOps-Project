@@ -184,13 +184,28 @@ rate_limiter = DistributedRateLimiter()
 
 
 def resolve_rate_limit_identity(request: Request, *, scope: str) -> tuple[str, str]:
-    """Return `(identity_key, client_ip)` enforcing IP-only keying for auth endpoints."""
+    """Return `(identity_key, client_ip)` enforcing IP-only keying for auth and unverified callers.
+
+    For authenticated non-auth scopes, only valid JWT subjects bucket per-user so
+    forged or random `Authorization: Bearer ...` headers can never bypass IP limits.
+    """
     forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-    client_host = forwarded or (request.client.host if request.client else "unknown")
+    real_ip = request.headers.get("X-Real-IP", "").strip()
+    client_host = forwarded or real_ip or (request.client.host if request.client else "unknown")
     auth_header = request.headers.get("Authorization", "")
     if scope != "auth" and auth_header.startswith("Bearer "):
-        digest = hashlib.sha256(auth_header.encode("utf-8")).hexdigest()[:16]
-        return f"bearer:{digest}", client_host
+        token = auth_header[7:].strip()
+        if token:
+            try:
+                from app.core.security import decode_access_token
+
+                payload = decode_access_token(token)
+                subject = payload.get("sub")
+                if subject:
+                    digest = hashlib.sha256(str(subject).encode("utf-8")).hexdigest()[:16]
+                    return f"user:{digest}", client_host
+            except Exception:
+                pass
     return f"ip:{client_host}", client_host
 
 

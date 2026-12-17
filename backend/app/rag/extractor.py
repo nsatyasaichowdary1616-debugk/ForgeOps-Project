@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from pypdf import PdfReader
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_PDF_PAGES = 250
 ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md"}
 
 
@@ -20,7 +21,7 @@ class ExtractedPage:
 
 
 def extract_document_pages(filename: str, raw_bytes: bytes) -> list[ExtractedPage]:
-    """Validate file type/size and extract cleaned text pages from PDF or TXT."""
+    """Validate file type, magic header/content, and size before extracting pages."""
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -40,13 +41,25 @@ def extract_document_pages(filename: str, raw_bytes: bytes) -> list[ExtractedPag
         )
 
     if ext == ".pdf":
+        if not raw_bytes.lstrip().startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Invalid PDF file signature.",
+            )
         try:
             reader = PdfReader(io.BytesIO(raw_bytes))
+            page_count = len(reader.pages)
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Failed to parse PDF document: {exc}",
             ) from exc
+
+        if page_count > MAX_PDF_PAGES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"PDF exceeds maximum supported limit of {MAX_PDF_PAGES} pages.",
+            )
 
         pages: list[ExtractedPage] = []
         for idx, page in enumerate(reader.pages, start=1):
@@ -61,7 +74,12 @@ def extract_document_pages(filename: str, raw_bytes: bytes) -> list[ExtractedPag
             )
         return pages
 
-    # TXT / Markdown decoding
+    # TXT / Markdown decoding: reject binary payloads containing NUL bytes
+    if b"\x00" in raw_bytes[:8192]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Binary content is not allowed in text/markdown uploads.",
+        )
     try:
         decoded = raw_bytes.decode("utf-8")
     except UnicodeDecodeError:

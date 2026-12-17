@@ -6,6 +6,7 @@ import uuid
 
 from fastapi import HTTPException, status
 from langgraph.types import Command
+from sqlalchemy import func
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.agents.context import current_session_factory_ctx
@@ -15,6 +16,7 @@ from app.models.audit import AuditLog
 from app.models.request import OperationalRequest, RequestStatus
 from app.models.user import User
 from app.models.workflow import ApprovalRequest, WorkflowRun
+from app.observability.logging import request_id_ctx
 from app.schemas.workflow import AgentStatusItem
 from app.services import audit_service, request_service
 
@@ -129,6 +131,20 @@ def start_workflow_for_request(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Cannot start workflow for request in '{req.status}' status.",
+        )
+
+    active_wf = (
+        db.query(WorkflowRun.id)
+        .filter(
+            WorkflowRun.request_id == req.id,
+            WorkflowRun.status.in_(["running", "awaiting_approval"]),
+        )
+        .first()
+    )
+    if active_wf is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An active workflow run already exists for this request.",
         )
 
     thread_id = f"wf-{uuid.uuid4().hex[:12]}"
@@ -344,9 +360,10 @@ def decide_approval(
             db.commit()
             db.refresh(wf_run)
         logger.exception("Resuming workflow %s failed", wf_run.thread_id if wf_run else "?")
+        corr_id = request_id_ctx.get("-")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to resume workflow after approval decision: {exc}",
+            detail=f"Failed to resume workflow after approval decision (correlation_id={corr_id}).",
         ) from exc
     finally:
         current_session_factory_ctx.reset(token)
@@ -539,16 +556,16 @@ def get_agent_statuses(db: Session) -> list[AgentStatusItem]:
         ),
     ]
 
+    event_counts = dict(
+        db.query(AuditLog.event_type, func.count(AuditLog.id))
+        .filter(AuditLog.actor_type == "agent")
+        .group_by(AuditLog.event_type)
+        .all()
+    )
+
     items: list[AgentStatusItem] = []
     for key, name, role, desc, node_name in agent_specs:
-        count = (
-            db.query(AuditLog)
-            .filter(
-                AuditLog.actor_type == "agent",
-                AuditLog.event_type == f"agent.{node_name}.completed",
-            )
-            .count()
-        )
+        count = int(event_counts.get(f"agent.{node_name}.completed", 0))
         items.append(
             AgentStatusItem(
                 key=key,

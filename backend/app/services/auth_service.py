@@ -215,24 +215,63 @@ def update_user_status(
     return user
 
 
-def ensure_bootstrap_admin(db: Session, settings: Settings) -> None:
-    """Seed initial admin user if configured via environment and missing."""
-    email = _normalize_email(settings.BOOTSTRAP_ADMIN_EMAIL)
-    password = settings.BOOTSTRAP_ADMIN_PASSWORD.strip()
-    if not email or not password:
+def _ensure_bootstrap_role(
+    db: Session,
+    *,
+    email: str,
+    password: str,
+    full_name: str,
+    role: UserRole,
+) -> None:
+    normalized = _normalize_email(email)
+    cleaned_password = password.strip()
+    if not normalized or not cleaned_password:
         return
 
-    existing = db.query(User).filter(User.email == email).first()
+    existing = db.query(User).filter(User.email == normalized).first()
     if existing is not None:
         return
 
     user = User(
-        email=email,
-        full_name=settings.BOOTSTRAP_ADMIN_NAME.strip() or "ForgeOps Platform Admin",
-        hashed_password=hash_password(password),
-        role=UserRole.ADMIN.value,
+        email=normalized,
+        full_name=full_name.strip() or f"ForgeOps {role.value.title()}",
+        hashed_password=hash_password(cleaned_password),
+        role=role.value,
         is_active=True,
     )
     db.add(user)
+    db.flush()
+    audit_service.record_event(
+        db,
+        event_type="user.bootstrapped",
+        resource_type="user",
+        resource_id=user.id,
+        actor_type="system",
+        actor_email=normalized,
+        details={"role": role.value},
+        commit=False,
+    )
     db.commit()
-    logger.info("Bootstrapped initial admin user email=%s", email)
+    logger.info("Bootstrapped initial %s user email=%s", role.value, normalized)
+
+
+def ensure_bootstrap_admin(db: Session, settings: Settings) -> None:
+    """Seed initial admin user if configured via environment and missing."""
+    _ensure_bootstrap_role(
+        db,
+        email=settings.BOOTSTRAP_ADMIN_EMAIL,
+        password=settings.BOOTSTRAP_ADMIN_PASSWORD,
+        full_name=settings.BOOTSTRAP_ADMIN_NAME or "ForgeOps Platform Admin",
+        role=UserRole.ADMIN,
+    )
+
+
+def ensure_bootstrap_approver(db: Session, settings: Settings) -> None:
+    """Seed initial approver user if configured via environment and missing."""
+    _ensure_bootstrap_role(
+        db,
+        email=settings.BOOTSTRAP_APPROVER_EMAIL,
+        password=settings.BOOTSTRAP_APPROVER_PASSWORD,
+        full_name=settings.BOOTSTRAP_APPROVER_NAME or "ForgeOps Change Approver",
+        role=UserRole.APPROVER,
+    )

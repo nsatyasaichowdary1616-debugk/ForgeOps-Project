@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Cpu, Database, Shield, Trash2, UserPlus } from "lucide-react";
+import { CheckCircle2, Cpu, Database, KeyRound, Lock, Shield, Trash2, UserPlus, Users } from "lucide-react";
 import {
   Card,
   ErrorBanner,
@@ -164,144 +164,234 @@ export function SettingsPage() {
   };
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Administration & Security"
         title="Platform Settings & Governance"
-        subtitle="Account identity, AI runtime diagnostics, demo dataset controls, and Admin RBAC management."
+        subtitle="Workspace security posture, AI runtime diagnostics, synthetic dataset controls, and Admin RBAC governance."
+        actions={
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-slate-300">
+              <KeyRound className="h-3.5 w-3.5 text-blue-400" />
+              JWT + Server RBAC
+            </span>
+          </div>
+        }
       />
+
       <ErrorBanner message={error} />
       {notice && (
-        <div className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-          {notice}
+        <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 shadow-glass">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span>{notice}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <Shield className="h-4 w-4 text-cyan-400" />
-            Active Session Identity
-          </h2>
-          <div className="space-y-2 text-xs text-slate-300">
-            <p>
-              Name: <strong className="text-slate-100">{user?.full_name}</strong>
-            </p>
-            <p>
-              Email: <span className="font-mono text-cyan-300">{user?.email}</span>
-            </p>
-            <p className="flex items-center gap-2">
-              RBAC Role: <StatusBadge value={user?.role || "viewer"} />
-            </p>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/15 text-blue-400">
+                <Shield className="h-3.5 w-3.5" />
+              </span>
+              Active Session & Security
+            </h2>
+            <StatusBadge value={user?.role || "viewer"} />
+          </div>
+
+          <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#080D18]/80 p-3.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-400">Principal</span>
+              <strong className="truncate font-medium text-slate-100">{user?.full_name}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-400">Account Email</span>
+              <span className="truncate font-mono text-[11px] text-blue-300">{user?.email}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-400">Account State</span>
+              <StatusBadge value={user?.is_active !== false ? "active" : "failed"} />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px] text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <Lock className="h-3 w-3 text-violet-400" />
+                Authorization
+              </span>
+              <span className="text-slate-300">Enforced by FastAPI RBAC</span>
+            </div>
           </div>
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <Cpu className="h-4 w-4 text-emerald-400" />
-            AI Runtime & OpenAI Status
-          </h2>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+                <Cpu className="h-3.5 w-3.5" />
+              </span>
+              AI Runtime & LLM Config
+            </h2>
+            {aiHealth && <StatusBadge value={aiHealth.ai_mode} />}
+          </div>
+
           {aiHealth ? (
-            <div className="space-y-2 text-xs text-slate-300">
-              <div className="flex items-center gap-2">
-                <span>Mode:</span>
-                <StatusBadge value={aiHealth.ai_mode} />
+            <div className="space-y-3 text-xs">
+              <div className="space-y-2 rounded-xl border border-white/[0.06] bg-[#080D18]/80 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">OpenAI Key Status</span>
+                  <span
+                    className={`font-mono text-[11px] font-medium ${
+                      aiHealth.openai_configured ? "text-emerald-300" : "text-amber-300"
+                    }`}
+                  >
+                    {aiHealth.openai_configured ? "Configured" : "Not Configured"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Chat Model</span>
+                  <span className="font-mono text-[11px] text-slate-200">{aiHealth.chat_model}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Embeddings</span>
+                  <span className="font-mono text-[11px] text-slate-200">{aiHealth.embedding_model}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Strict Live Mode</span>
+                  <span className="font-mono text-[11px] text-slate-300">
+                    {aiHealth.strict_mode ? "Enabled" : "Fallback Allowed"}
+                  </span>
+                </div>
               </div>
-              <p className="font-mono text-[11px] text-slate-400">
-                Chat: {aiHealth.chat_model} · Emb: {aiHealth.embedding_model}
-              </p>
               {isAdmin && (
                 <button
                   onClick={() => void handleVerifyAi()}
                   disabled={verifyingAi}
-                  className="mt-2 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-500/15 px-3 py-2 text-xs font-semibold text-blue-200 transition hover:bg-blue-500/25 disabled:opacity-50"
                 >
                   {verifyingAi ? "Verifying..." : "Verify Live OpenAI"}
                 </button>
               )}
             </div>
           ) : (
-            <p className="text-xs text-slate-500">Loading AI configuration...</p>
+            <div className="space-y-2.5">
+              <div className="skeleton-shimmer h-20 rounded-xl" />
+              <p className="text-xs text-slate-500">Loading AI configuration...</p>
+            </div>
           )}
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-200">
-            <Database className="h-4 w-4 text-violet-400" />
-            Synthetic Demo Dataset Controls
-          </h2>
-          <p className="mb-4 text-xs text-slate-400">
-            Demo records are explicitly tagged <code className="text-violet-300">is_demo=true</code> and separated from live executions.
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-violet-500/30 bg-violet-500/15 text-violet-400">
+                <Database className="h-3.5 w-3.5" />
+              </span>
+              Synthetic Demo Controls
+            </h2>
+            <span className="rounded-md border border-violet-500/30 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-violet-300">
+              is_demo=true
+            </span>
+          </div>
+
+          <p className="mb-4 rounded-xl border border-white/[0.06] bg-[#080D18]/80 p-3.5 text-xs leading-relaxed text-slate-400">
+            Seeded demonstration records carry explicit{" "}
+            <code className="font-mono text-violet-300">is_demo=true</code> attribution so live telemetry and customer workflows stay isolated.
           </p>
+
           {isAdmin ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 onClick={() => void handleSeedDemo()}
-                className="rounded-lg bg-violet-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-violet-400"
+                className="rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-3 py-2.5 text-xs font-semibold text-white shadow-glowViolet transition hover:brightness-110"
               >
                 Seed Demo Data
               </button>
               <button
                 onClick={() => void handleClearDemo()}
-                className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Clear Demo
               </button>
             </div>
           ) : (
-            <p className="text-xs text-slate-500">
-              Administrator role required to seed or clear demo data.
-            </p>
+            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-xs text-slate-400">
+              Administrator role required to seed or clear synthetic demo data.
+            </div>
           )}
         </Card>
       </div>
 
-      {isAdmin && (
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      {isAdmin ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="p-5">
-            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-200">
-              <UserPlus className="h-4 w-4 text-cyan-400" />
+            <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/15 text-blue-400">
+                <UserPlus className="h-3.5 w-3.5" />
+              </span>
               Provision User
             </h2>
+            <p className="mb-4 text-xs text-slate-400">
+              Create an operator, approver, viewer, or admin account with backend password policy enforcement.
+            </p>
             <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
-              <input
-                type="text"
-                required
-                placeholder="Full Name"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
-              />
-              <input
-                type="email"
-                required
-                placeholder="user@forgeops.io"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
-              />
-              <input
-                type="password"
-                required
-                minLength={8}
-                placeholder="Password (min 8 chars, upper+lower+digit)"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
-              />
-              <select
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as UserRole)}
-                className="w-full rounded-lg border border-slate-800 bg-[#080B11] px-3 py-2 text-slate-100"
-              >
-                <option value="operator">Operator</option>
-                <option value="approver">Approver</option>
-                <option value="viewer">Viewer</option>
-                <option value="admin">Admin</option>
-              </select>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Full Name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#080D18] px-3 py-2.5 text-slate-100 outline-none transition focus:border-blue-500/60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="user@forgeops.io"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#080D18] px-3 py-2.5 text-slate-100 outline-none transition focus:border-blue-500/60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  placeholder="Password (min 8 chars, upper+lower+digit)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#080D18] px-3 py-2.5 text-slate-100 outline-none transition focus:border-blue-500/60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                  RBAC Role
+                </label>
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as UserRole)}
+                  className="w-full rounded-xl border border-white/[0.09] bg-[#080D18] px-3 py-2.5 text-slate-100 outline-none transition focus:border-blue-500/60"
+                >
+                  <option value="operator">Operator</option>
+                  <option value="approver">Approver</option>
+                  <option value="viewer">Viewer</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
               <button
                 type="submit"
-                className="w-full rounded-lg bg-cyan-500 px-3 py-2 font-semibold text-slate-950 hover:bg-cyan-400"
+                className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-2.5 font-semibold text-white shadow-glowBlue transition hover:brightness-110"
               >
                 Create User
               </button>
@@ -309,37 +399,43 @@ export function SettingsPage() {
           </Card>
 
           <Card className="overflow-hidden lg:col-span-2">
-            <div className="border-b border-slate-800 px-5 py-3 text-sm font-semibold text-slate-200">
-              Platform Users ({users.length})
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-3.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                <Users className="h-4 w-4 text-blue-400" />
+                Platform Users ({users.length})
+              </div>
+              <span className="font-mono text-[11px] text-slate-400">
+                Admin Governance
+              </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-[#0B0F17] text-[11px] uppercase text-slate-400">
+                <thead className="border-b border-white/[0.07] bg-white/[0.02] text-[11px] uppercase tracking-wider text-slate-400">
                   <tr>
-                    <th className="px-4 py-2.5">User</th>
-                    <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5">RBAC Role</th>
-                    <th className="px-4 py-2.5 text-right">Access</th>
+                    <th className="px-4 py-3 font-medium">User</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">RBAC Role</th>
+                    <th className="px-4 py-3 text-right font-medium">Access</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-white/[0.05]">
                   {users.map((u) => (
-                    <tr key={u.id}>
-                      <td className="px-4 py-2.5">
-                        <p className="font-medium text-slate-200">{u.full_name}</p>
-                        <p className="font-mono text-[11px] text-slate-500">{u.email}</p>
+                    <tr key={u.id} className="transition hover:bg-white/[0.02]">
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-slate-100">{u.full_name}</p>
+                        <p className="font-mono text-[11px] text-slate-400">{u.email}</p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <StatusBadge value={u.is_active ? "active" : "failed"} />
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <select
                           value={u.role}
                           disabled={u.id === user?.id || busyUserId === u.id}
                           onChange={(e) =>
                             void handleRoleChange(u.id, e.target.value as UserRole)
                           }
-                          className="rounded border border-slate-800 bg-[#080B11] px-2 py-1 text-xs text-slate-200 disabled:opacity-60"
+                          className="rounded-lg border border-white/[0.09] bg-[#080D18] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-blue-500/60 disabled:opacity-60"
                         >
                           <option value="admin">admin</option>
                           <option value="approver">approver</option>
@@ -347,15 +443,15 @@ export function SettingsPage() {
                           <option value="viewer">viewer</option>
                         </select>
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-3 text-right">
                         <button
                           type="button"
                           disabled={u.id === user?.id || busyUserId === u.id}
                           onClick={() => void handleToggleStatus(u)}
-                          className={`rounded border px-2.5 py-1 text-[11px] font-medium disabled:opacity-40 ${
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
                             u.is_active
-                              ? "border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
-                              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                              ? "border-rose-500/40 bg-rose-500/12 text-rose-300 hover:bg-rose-500/20"
+                              : "border-emerald-500/40 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
                           }`}
                         >
                           {u.is_active ? "Deactivate" : "Activate"}
@@ -368,6 +464,24 @@ export function SettingsPage() {
             </div>
           </Card>
         </div>
+      ) : (
+        <Card className="p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-300">
+              <Lock className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100">
+                User Governance Restricted
+              </h3>
+              <p className="mt-1 text-xs text-slate-400">
+                User provisioning, RBAC role edits, and account deactivation require the{" "}
+                <span className="font-mono text-violet-300">admin</span> role. Your current role is{" "}
+                <span className="font-mono text-slate-200">{user?.role || "viewer"}</span>.
+              </p>
+            </div>
+          </div>
+        </Card>
       )}
     </div>
   );

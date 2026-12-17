@@ -19,6 +19,8 @@ def _validate_strong_password(password: str) -> str:
 class UserRegisterRequest(BaseModel):
     """Public self-registration payload (always provisioned as lowest-privilege operator)."""
 
+    model_config = ConfigDict(extra="forbid")
+
     email: EmailStr
     full_name: str = Field(..., min_length=2, max_length=150)
     password: str = Field(..., min_length=8, max_length=128)

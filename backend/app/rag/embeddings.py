@@ -54,22 +54,27 @@ def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
     base_url = settings.OPENAI_BASE_URL.rstrip("/")
     if api_key:
         try:
+            all_vectors: list[list[float]] = []
+            batch_size = 64
             with httpx.Client(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
-                resp = client.post(
-                    f"{base_url}/embeddings",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": settings.OPENAI_EMBEDDING_MODEL,
-                        "input": texts,
-                    },
-                )
-                resp.raise_for_status()
-                data = resp.json()["data"]
-                ordered = sorted(data, key=lambda item: item["index"])
-                return [item["embedding"] for item in ordered], "openai"
+                for start in range(0, len(texts), batch_size):
+                    batch = texts[start : start + batch_size]
+                    resp = client.post(
+                        f"{base_url}/embeddings",
+                        headers={
+                            "Authorization": f"Bearer {api_key}",
+                            "Content-Type": "application/json",
+                        },
+                        json={
+                            "model": settings.OPENAI_EMBEDDING_MODEL,
+                            "input": batch,
+                        },
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()["data"]
+                    ordered = sorted(data, key=lambda item: item["index"])
+                    all_vectors.extend(item["embedding"] for item in ordered)
+            return all_vectors, "openai"
         except Exception as exc:
             if settings.AI_STRICT_MODE:
                 raise RuntimeError(f"OpenAI embeddings failed in strict mode: {exc}") from exc

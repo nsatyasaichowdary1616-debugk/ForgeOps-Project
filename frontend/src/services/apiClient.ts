@@ -133,10 +133,10 @@ export const api = {
     }),
 
   // Dashboard & Observability & Demo
-  getDashboardSummary: (scope: "all" | "live" | "demo" = "all") =>
-    request<DashboardSummary>(`/dashboard/summary?data_scope=${scope}`),
-  getObservabilityMetrics: () =>
-    request<ObservabilityMetrics>("/observability/metrics"),
+  getDashboardSummary: (scope: "all" | "live" | "demo" = "all", signal?: AbortSignal) =>
+    request<DashboardSummary>(`/dashboard/summary?data_scope=${scope}`, { signal }),
+  getObservabilityMetrics: (signal?: AbortSignal) =>
+    request<ObservabilityMetrics>("/observability/metrics", { signal }),
   seedDemo: () =>
     request<{ seeded: boolean; message: string }>("/demo/seed", {
       method: "POST",
@@ -186,9 +186,10 @@ export const api = {
     }),
 
   // Workflows & Agents
-  listWorkflows: (status?: string) =>
+  listWorkflows: (status?: string, signal?: AbortSignal) =>
     request<PaginatedResponse<WorkflowRun>>(
-      `/workflows${status && status !== "all" ? `?status=${status}` : ""}`
+      `/workflows${status && status !== "all" ? `?status=${status}` : ""}`,
+      { signal }
     ),
   cancelWorkflow: (workflowId: string, reason?: string) =>
     request<WorkflowRun>(
@@ -197,7 +198,7 @@ export const api = {
       }`,
       { method: "POST" }
     ),
-  listAgents: () => request<AgentStatus[]>("/agents/status"),
+  listAgents: (signal?: AbortSignal) => request<AgentStatus[]>("/agents/status", { signal }),
 
   // Approvals
   listApprovals: (status?: string) =>
@@ -235,15 +236,16 @@ export const api = {
     }),
 
   // Tools & Incidents
-  listTools: () => request<ToolCatalogItem[]>("/tools"),
+  listTools: (signal?: AbortSignal) => request<ToolCatalogItem[]>("/tools", { signal }),
   executeTool: (toolName: string, argumentsObj: Record<string, any>) =>
     request<ToolExecution>(`/tools/${toolName}/execute`, {
       method: "POST",
       body: JSON.stringify({ arguments: argumentsObj }),
     }),
-  listToolExecutions: () =>
-    request<PaginatedResponse<ToolExecution>>("/tools/executions?limit=50"),
-  listIncidents: () => request<IncidentTicket[]>("/tools/incidents"),
+  listToolExecutions: (signal?: AbortSignal) =>
+    request<PaginatedResponse<ToolExecution>>("/tools/executions?limit=50", { signal }),
+  listIncidents: (signal?: AbortSignal) =>
+    request<IncidentTicket[]>("/tools/incidents", { signal }),
 
   // Audit Logs
   listAuditLogs: (params: Record<string, string> = {}) => {

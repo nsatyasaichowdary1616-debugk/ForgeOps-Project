@@ -68,12 +68,18 @@ def list_audit_logs(
     if status:
         query = query.filter(AuditLog.status == status)
     if search:
-        pattern = f"%{search.strip()}%"
+        cleaned_search = (
+            search.strip()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        pattern = f"%{cleaned_search}%"
         query = query.filter(
             or_(
-                AuditLog.event_type.ilike(pattern),
-                AuditLog.actor_email.ilike(pattern),
-                AuditLog.resource_id.ilike(pattern),
+                AuditLog.event_type.ilike(pattern, escape="\\"),
+                AuditLog.actor_email.ilike(pattern, escape="\\"),
+                AuditLog.resource_id.ilike(pattern, escape="\\"),
             )
         )
 

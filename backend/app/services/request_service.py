@@ -138,13 +138,19 @@ def list_requests(
     if is_demo is not None:
         query = query.filter(OperationalRequest.is_demo == is_demo)
     if search:
-        pattern = f"%{search.strip()}%"
+        cleaned_search = (
+            search.strip()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        pattern = f"%{cleaned_search}%"
         query = query.filter(
             or_(
-                OperationalRequest.request_code.ilike(pattern),
-                OperationalRequest.title.ilike(pattern),
-                OperationalRequest.description.ilike(pattern),
-                OperationalRequest.target_service.ilike(pattern),
+                OperationalRequest.request_code.ilike(pattern, escape="\\"),
+                OperationalRequest.title.ilike(pattern, escape="\\"),
+                OperationalRequest.description.ilike(pattern, escape="\\"),
+                OperationalRequest.target_service.ilike(pattern, escape="\\"),
             )
         )
 

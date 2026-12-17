@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
-import { Check, RefreshCw, ShieldAlert, X } from "lucide-react";
+import {
+  Check,
+  CheckSquare,
+  Lock,
+  RefreshCw,
+  ShieldAlert,
+  X,
+} from "lucide-react";
 import {
   Card,
   DataOriginBadge,
+  EmptyState,
   ErrorBanner,
   LoadingState,
   PageHeader,
@@ -67,16 +75,19 @@ export function ApprovalsPage() {
     }
   };
 
+  const pendingCount = approvals.filter((a) => a.status === "pending").length;
+
   return (
     <div>
       <PageHeader
+        eyebrow={`HITL Governance · ${pendingCount} Pending`}
         title="Human Approval Center"
-        subtitle="Backend-enforced authorization gates for interrupted LangGraph workflows."
+        subtitle="Backend-enforced authorization gates for sensitive LangGraph workflows requiring human oversight."
         actions={
           <div className="flex items-center gap-2">
             <button
               onClick={() => void loadApprovals(statusFilter)}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0C1220] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-blue-500/35 hover:text-slate-100"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
@@ -84,7 +95,7 @@ export function ApprovalsPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-1.5 text-xs text-slate-200"
+              className="rounded-xl border border-white/[0.08] bg-[#0C1220] px-3 py-2 text-xs text-slate-200"
             >
               <option value="all">All Decisions</option>
               <option value="pending">Pending Only</option>
@@ -98,53 +109,71 @@ export function ApprovalsPage() {
       <ErrorBanner message={error} />
 
       {!canDecide && (
-        <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-          Read-only view: your current role ({user?.role}) cannot approve or reject workflows. Approver or Admin role is enforced on the backend.
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <span>
+            Read-only view: your current role (<strong className="font-mono">{user?.role}</strong>) cannot approve or reject workflows. Approver or Admin role is enforced strictly on the backend.
+          </span>
         </div>
       )}
 
       {loading ? (
         <LoadingState label="Loading approval queue..." />
       ) : approvals.length === 0 ? (
-        <Card className="p-10 text-center text-xs text-slate-500">
-          No approval requests in this queue.
+        <Card>
+          <EmptyState
+            icon={<CheckSquare className="h-5 w-5" />}
+            title="Approval Queue Empty"
+            description="Sensitive high/critical AI workflows pause here for human sign-off before executing write tools."
+          />
         </Card>
       ) : (
         <div className="space-y-4">
           {approvals.map((item) => (
             <Card key={item.id} className="p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-amber-400" />
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
                     <span className="text-sm font-semibold text-slate-100">
                       {item.proposed_action}
                     </span>
                     <DataOriginBadge isDemo={item.is_demo} />
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{item.reason}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                    {item.reason}
+                  </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-amber-300">
-                    Risk {item.risk_score}
-                  </span>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <span className="font-mono text-xs text-amber-300">
+                      Risk {item.risk_score}
+                    </span>
+                    <div className="mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-white/[0.08]">
+                      <div
+                        className={`h-full rounded-full ${
+                          item.risk_score >= 0.8 ? "bg-rose-400" : "bg-amber-400"
+                        }`}
+                        style={{ width: `${Math.min(100, Math.round(item.risk_score * 100))}%` }}
+                      />
+                    </div>
+                  </div>
                   <StatusBadge value={item.status} />
                 </div>
               </div>
 
-              {/* Supporting Evidence */}
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="rounded-lg border border-slate-800 bg-[#080B11] p-3 text-xs">
-                  <h4 className="mb-1.5 font-semibold uppercase tracking-wider text-slate-400">
-                    Supporting Evidence
+                <div className="rounded-xl border border-white/[0.07] bg-[#060911]/90 p-3.5 text-xs">
+                  <h4 className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Investigation & Policy Evidence
                   </h4>
-                  <pre className="max-h-40 overflow-auto font-mono text-[11px] text-slate-300">
+                  <pre className="max-h-44 overflow-auto font-mono text-[11px] leading-relaxed text-slate-300">
                     {JSON.stringify(item.evidence, null, 2)}
                   </pre>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-[#080B11] p-3 text-xs">
-                  <h4 className="mb-1.5 font-semibold uppercase tracking-wider text-slate-400">
+                <div className="rounded-xl border border-white/[0.07] bg-[#060911]/90 p-3.5 text-xs">
+                  <h4 className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     Decision & Audit Record
                   </h4>
                   {item.status === "pending" ? (
@@ -159,13 +188,13 @@ export function ApprovalsPage() {
                             }))
                           }
                           placeholder="Authorization note (required if rejecting)..."
-                          className="w-full rounded-lg border border-slate-800 bg-[#0F141E] px-3 py-2 text-xs text-slate-100"
+                          className="w-full rounded-xl border border-white/[0.08] bg-[#0C1220] px-3 py-2 text-xs text-slate-100 outline-none focus:border-blue-500/60"
                         />
                         <div className="flex gap-2">
                           <button
                             onClick={() => void handleDecision(item.id, true)}
                             disabled={busyId === item.id}
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
                           >
                             <Check className="h-3.5 w-3.5" />
                             Approve & Resume
@@ -173,7 +202,7 @@ export function ApprovalsPage() {
                           <button
                             onClick={() => void handleDecision(item.id, false)}
                             disabled={busyId === item.id}
-                            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-50"
                           >
                             <X className="h-3.5 w-3.5" />
                             Reject
@@ -186,10 +215,10 @@ export function ApprovalsPage() {
                       </p>
                     )
                   ) : (
-                    <div className="space-y-1 text-slate-300">
+                    <div className="space-y-1.5 text-slate-300">
                       <p>
                         Decided by:{" "}
-                        <span className="font-mono text-cyan-300">
+                        <span className="font-mono text-blue-300">
                           {item.decided_by_email}
                         </span>
                       </p>
@@ -202,8 +231,8 @@ export function ApprovalsPage() {
                         </span>
                       </p>
                       {item.decision_comment && (
-                        <p className="mt-1 text-slate-200">
-                          Comment: “{item.decision_comment}”
+                        <p className="mt-1 rounded-lg border border-white/[0.06] bg-white/[0.03] p-2 text-slate-200">
+                          “{item.decision_comment}”
                         </p>
                       )}
                     </div>

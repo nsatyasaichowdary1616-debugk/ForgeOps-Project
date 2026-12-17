@@ -1,6 +1,6 @@
 """Enterprise Knowledge Center REST endpoints (upload, list, delete, RAG query)."""
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -8,6 +8,7 @@ from app.core.rate_limit import rate_limit
 from app.core.security import UserRole, get_current_user, require_roles
 from app.models.knowledge import KnowledgeDocument
 from app.models.user import User
+from app.rag.extractor import MAX_UPLOAD_BYTES
 from app.schemas.knowledge import (
     KnowledgeDocumentResponse,
     KnowledgeQueryRequest,
@@ -27,14 +28,28 @@ _rag_rate_limit = rate_limit("rag_query", lambda s: s.RATE_LIMIT_EXECUTION_PER_M
 )
 async def upload_document(
     file: UploadFile = File(...),
-    category: str = Form(default="runbook"),
+    category: str = Form(default="runbook", max_length=64),
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles(UserRole.OPERATOR, UserRole.APPROVER, UserRole.ADMIN)
     ),
 ) -> KnowledgeDocument:
     """Extract text, chunk, generate embeddings, and store document vectors."""
-    raw_bytes = await file.read()
+    chunks: list[bytes] = []
+    total_size = 0
+    while True:
+        part = await file.read(65536)
+        if not part:
+            break
+        total_size += len(part)
+        if total_size > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="File exceeds maximum 10 MB upload limit.",
+            )
+        chunks.append(part)
+
+    raw_bytes = b"".join(chunks)
     return knowledge_service.ingest_document(
         db,
         filename=file.filename or "document.txt",

@@ -17,7 +17,7 @@ from app.observability.logging import (
     generate_request_id,
     request_id_ctx,
 )
-from app.services.auth_service import ensure_bootstrap_admin
+from app.services.auth_service import ensure_bootstrap_admin, ensure_bootstrap_approver
 
 logger = logging.getLogger("forgeops.api")
 
@@ -31,6 +31,7 @@ async def lifespan(_: FastAPI):
     init_db()
     with SessionLocal() as db:
         ensure_bootstrap_admin(db, settings)
+        ensure_bootstrap_approver(db, settings)
     logger.info("ForgeOps backend started (env=%s)", settings.APP_ENV)
     yield
     logger.info("ForgeOps backend shutting down")
@@ -50,8 +51,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
     )
 
     @app.middleware("http")
@@ -70,6 +71,9 @@ def create_app() -> FastAPI:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        if settings.is_production:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         logger.info(
             "%s %s -> %s (%.2fms)",
             request.method,

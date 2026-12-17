@@ -44,10 +44,13 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_PER_MINUTE: int = 15
     RATE_LIMIT_EXECUTION_PER_MINUTE: int = 30
 
-    # Optional bootstrap admin user for local development
+    # Optional bootstrap privileged users (provisioned only when env vars are set)
     BOOTSTRAP_ADMIN_EMAIL: str = ""
     BOOTSTRAP_ADMIN_PASSWORD: str = ""
     BOOTSTRAP_ADMIN_NAME: str = "ForgeOps Platform Admin"
+    BOOTSTRAP_APPROVER_EMAIL: str = ""
+    BOOTSTRAP_APPROVER_PASSWORD: str = ""
+    BOOTSTRAP_APPROVER_NAME: str = "ForgeOps Change Approver"
 
     # AI / Agent Runtime (used in Phase 3+)
     OPENAI_API_KEY: str = ""
@@ -88,6 +91,14 @@ class Settings(BaseSettings):
             return
         if self.DEBUG:
             raise RuntimeError("DEBUG must be false when APP_ENV=production.")
+        if self.JWT_ALGORITHM.upper() not in {"HS256", "HS384", "HS512"}:
+            raise RuntimeError(
+                f"Unsupported JWT_ALGORITHM '{self.JWT_ALGORITHM}' in production."
+            )
+        if not self.CORS_ORIGINS or any(origin == "*" for origin in self.CORS_ORIGINS):
+            raise RuntimeError(
+                "CORS_ORIGINS must specify explicit allowed origins (no '*') in production."
+            )
         secret = self.JWT_SECRET_KEY.strip()
         if (
             len(secret) < 32
