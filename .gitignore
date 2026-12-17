@@ -13,6 +13,7 @@ venv/
 *.db
 *.sqlite
 *.sqlite3
+backups/
 
 # Node / Frontend
 frontend/node_modules/

@@ -19,6 +19,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY alembic.ini .
 COPY alembic ./alembic
 COPY app ./app
+COPY scripts ./scripts
 
 # Run as non-root user
 RUN useradd --create-home --shell /bin/bash forgeops && chown -R forgeops:forgeops /app
