@@ -6,10 +6,11 @@ import re
 
 import httpx
 import numpy as np
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models.knowledge import DocumentChunk, KnowledgeDocument
+from app.models.knowledge import DocumentChunk, EMBEDDING_DIMENSIONS, KnowledgeDocument
 from app.rag.embeddings import embed_texts
 
 logger = logging.getLogger("forgeops.rag.retriever")
@@ -72,7 +73,11 @@ def retrieve_relevant_passages(
     # On PostgreSQL with pgvector, compute cosine distance directly in SQL
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         try:
-            distance_expr = DocumentChunk.embedding.cosine_distance(q_vec)
+            from pgvector.sqlalchemy import Vector
+
+            distance_expr = sa.type_coerce(
+                DocumentChunk.embedding, Vector(EMBEDDING_DIMENSIONS)
+            ).cosine_distance(q_vec)
             stmt = (
                 db.query(DocumentChunk, KnowledgeDocument, distance_expr.label("distance"))
                 .join(KnowledgeDocument, DocumentChunk.document_id == KnowledgeDocument.id)
