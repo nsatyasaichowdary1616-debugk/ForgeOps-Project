@@ -49,7 +49,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#080B11]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F6F3EC]">
         <LoadingState label="Restoring ForgeOps session..." />
       </div>
     );

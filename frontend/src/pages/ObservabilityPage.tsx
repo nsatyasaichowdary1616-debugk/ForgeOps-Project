@@ -98,7 +98,7 @@ export function ObservabilityPage() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="p-5">
-              <h2 className="mb-4 text-sm font-semibold text-slate-100">
+              <h2 className="mb-4 font-serif text-base font-semibold text-[#18181B]">
                 Tool Call Breakdown
               </h2>
               {metrics.tool_breakdown.length === 0 ? (
@@ -111,19 +111,20 @@ export function ObservabilityPage() {
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={metrics.tool_breakdown}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
-                      <XAxis dataKey="tool_name" stroke="#64748B" fontSize={10} />
-                      <YAxis stroke="#64748B" fontSize={11} allowDecimals={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(24,24,27,0.08)" vertical={false} />
+                      <XAxis dataKey="tool_name" stroke="#52525B" fontSize={10} />
+                      <YAxis stroke="#52525B" fontSize={11} allowDecimals={false} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#0C1220",
-                          borderColor: "rgba(255,255,255,0.12)",
-                          borderRadius: "12px",
+                          backgroundColor: "#FCFBF7",
+                          borderColor: "rgba(24,24,27,0.16)",
+                          color: "#18181B",
+                          borderRadius: "8px",
                           fontSize: "12px",
                         }}
                       />
-                      <Bar dataKey="success_count" stackId="a" fill="#10B981" name="Success" />
-                      <Bar dataKey="failure_count" stackId="a" fill="#F43F5E" name="Failed" />
+                      <Bar dataKey="success_count" stackId="a" fill="#2E6F5E" name="Success" />
+                      <Bar dataKey="failure_count" stackId="a" fill="#9F2B2B" name="Failed" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -131,17 +132,17 @@ export function ObservabilityPage() {
             </Card>
 
             <Card className="p-5">
-              <h2 className="mb-4 text-sm font-semibold text-slate-100">
-                Tool Latency & Retry Matrix
+              <h2 className="mb-4 font-serif text-base font-semibold text-[#18181B]">
+                Tool Latency &amp; Retry Matrix
               </h2>
               {metrics.tool_breakdown.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-xs text-[#52525B]">
                   No tool execution latency rows recorded yet.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-white/[0.06] text-[10px] uppercase tracking-wider text-slate-400">
+                    <thead className="border-b border-[#18181B]/10 font-mono text-[10px] uppercase tracking-wider text-[#52525B]">
                       <tr>
                         <th className="py-2.5">Tool</th>
                         <th className="py-2.5">Calls</th>
@@ -150,16 +151,16 @@ export function ObservabilityPage() {
                         <th className="py-2.5">Retries</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.05]">
+                    <tbody className="divide-y divide-[#18181B]/8">
                       {metrics.tool_breakdown.map((row) => (
                         <tr key={row.tool_name}>
-                          <td className="py-2.5 font-mono text-blue-300">
+                          <td className="py-2.5 font-mono font-medium text-[#7D5522]">
                             {row.tool_name}
                           </td>
-                          <td className="py-2.5 font-mono tabular-nums">{row.total_calls}</td>
-                          <td className="py-2.5 font-mono tabular-nums">{row.avg_duration_ms}</td>
-                          <td className="py-2.5 font-mono tabular-nums">{row.max_duration_ms}</td>
-                          <td className="py-2.5 font-mono tabular-nums">{row.total_retries}</td>
+                          <td className="py-2.5 font-mono tabular-nums text-[#18181B]">{row.total_calls}</td>
+                          <td className="py-2.5 font-mono tabular-nums text-[#18181B]">{row.avg_duration_ms}</td>
+                          <td className="py-2.5 font-mono tabular-nums text-[#18181B]">{row.max_duration_ms}</td>
+                          <td className="py-2.5 font-mono tabular-nums text-[#18181B]">{row.total_retries}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -172,20 +173,20 @@ export function ObservabilityPage() {
           {/* Operational Events & Error Tracking */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="p-5">
-              <h2 className="mb-3 text-sm font-semibold text-slate-100">
+              <h2 className="mb-3 font-serif text-base font-semibold text-[#18181B]">
                 Top Audit Event Categories
               </h2>
               {metrics.event_breakdown.length === 0 ? (
-                <p className="text-xs text-slate-500">No audit event volume yet.</p>
+                <p className="text-xs text-[#52525B]">No audit event volume yet.</p>
               ) : (
                 <div className="space-y-2">
                   {metrics.event_breakdown.slice(0, 8).map((ev) => (
                     <div
                       key={ev.event_type}
-                      className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#060911]/85 px-3.5 py-2 text-xs"
+                      className="flex items-center justify-between rounded-lg border border-[#18181B]/10 bg-[#F6F3EC] px-3.5 py-2 text-xs"
                     >
-                      <span className="font-mono text-slate-200">{ev.event_type}</span>
-                      <span className="font-mono text-violet-300">{ev.count}</span>
+                      <span className="font-mono text-[#18181B]">{ev.event_type}</span>
+                      <span className="font-mono font-medium text-[#7D5522] tabular-nums">{ev.count}</span>
                     </div>
                   ))}
                 </div>
@@ -193,22 +194,22 @@ export function ObservabilityPage() {
             </Card>
 
             <Card className="p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <AlertTriangle className="h-4 w-4 text-rose-400" />
+              <h2 className="mb-3 flex items-center gap-2 font-serif text-base font-semibold text-[#18181B]">
+                <AlertTriangle className="h-4 w-4 text-[#9F2B2B]" />
                 Error Tracking ({metrics.recent_failures.length})
               </h2>
               {metrics.recent_failures.length === 0 ? (
-                <p className="text-xs text-slate-500">Zero failed tool executions recorded.</p>
+                <p className="text-xs text-[#52525B]">Zero failed tool executions recorded.</p>
               ) : (
                 <div className="space-y-2">
                   {metrics.recent_failures.map((fail) => (
                     <div
                       key={fail.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.07] px-4 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#9F2B2B]/30 bg-[#9F2B2B]/[0.06] px-4 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
-                        <span className="font-mono text-rose-300">{fail.tool_name}</span>
-                        <p className="mt-0.5 truncate text-slate-300">{fail.error_message}</p>
+                        <span className="font-mono font-medium text-[#9F2B2B]">{fail.tool_name}</span>
+                        <p className="mt-0.5 truncate text-[#7F1D1D]">{fail.error_message}</p>
                       </div>
                       <StatusBadge value={fail.status} />
                     </div>

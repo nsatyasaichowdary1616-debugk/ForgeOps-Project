@@ -11,6 +11,8 @@ os.environ["BOOTSTRAP_ADMIN_EMAIL"] = ""
 os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = ""
 os.environ["BOOTSTRAP_APPROVER_EMAIL"] = ""
 os.environ["BOOTSTRAP_APPROVER_PASSWORD"] = ""
+os.environ["BOOTSTRAP_VIEWER_EMAIL"] = ""
+os.environ["BOOTSTRAP_VIEWER_PASSWORD"] = ""
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 import pytest

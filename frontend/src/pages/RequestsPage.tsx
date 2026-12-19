@@ -211,7 +211,7 @@ export function RequestsPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => void fetchRequests()}
-              className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0C1220] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-blue-500/35 hover:text-slate-100"
+              className="flex items-center gap-1.5 rounded-lg border border-[#18181B]/14 bg-[#FCFBF7] px-3 py-2 text-xs font-medium text-[#18181B] transition hover:border-[#9A6B2F]/55 hover:bg-[#EFEAE0]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
@@ -219,7 +219,7 @@ export function RequestsPage() {
             {canSubmit && (
               <button
                 onClick={() => setShowModal(true)}
-                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-violet-500 px-3.5 py-2 text-xs font-semibold text-white shadow-glowBlue transition hover:brightness-110"
+                className="flex items-center gap-1.5 rounded-lg border border-[#9A6B2F] bg-[#9A6B2F] px-3.5 py-2 text-xs font-medium text-[#FCFBF7] transition hover:bg-[#7D5522]"
               >
                 <Plus className="h-4 w-4" />
                 New Request
@@ -234,19 +234,19 @@ export function RequestsPage() {
       <Card className="mb-5 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#52525B]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void fetchRequests()}
               placeholder="Search code, title, or target service..."
-              className="w-full rounded-xl border border-white/[0.08] bg-[#060911] py-2 pl-9 pr-3 text-xs text-slate-100 outline-none focus:border-blue-500/60"
+              className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] py-2 pl-9 pr-3 text-xs text-[#18181B] outline-none focus:border-[#9A6B2F]"
             />
           </div>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2 text-xs text-slate-200"
+            className="rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-xs text-[#18181B]"
           >
             <option value="all">All Statuses</option>
             <option value="submitted">Submitted</option>
@@ -259,7 +259,7 @@ export function RequestsPage() {
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2 text-xs text-slate-200"
+            className="rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-xs text-[#18181B]"
           >
             <option value="all">All Priorities</option>
             <option value="critical">Critical</option>
@@ -269,7 +269,7 @@ export function RequestsPage() {
           </select>
           <button
             onClick={() => void fetchRequests()}
-            className="rounded-xl border border-white/[0.1] bg-white/[0.05] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
+            className="rounded-lg border border-[#18181B]/16 bg-[#EFEAE0] px-3.5 py-2 text-xs font-medium text-[#18181B] hover:border-[#9A6B2F]"
           >
             Apply
           </button>
@@ -291,7 +291,7 @@ export function RequestsPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/[0.06] bg-[#060911]/70 text-[10px] uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-[#18181B]/10 bg-[#EFEAE0]/70 font-mono text-[10px] uppercase tracking-wider text-[#52525B]">
                   <tr>
                     <th className="px-4 py-3">Request</th>
                     <th className="px-4 py-3">Category</th>
@@ -300,32 +300,32 @@ export function RequestsPage() {
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05]">
+                <tbody className="divide-y divide-[#18181B]/8">
                   {items.map((req) => (
                     <tr
                       key={req.id}
                       onClick={() => setSelected(req)}
-                      className={`cursor-pointer transition-colors hover:bg-white/[0.03] ${
-                        selected?.id === req.id ? "bg-blue-500/[0.07]" : ""
+                      className={`cursor-pointer transition-colors hover:bg-[#EFEAE0]/45 ${
+                        selected?.id === req.id ? "bg-[#F6F1E5]" : ""
                       }`}
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-blue-300">
+                          <span className="font-mono text-[11px] font-medium text-[#7D5522]">
                             {req.request_code}
                           </span>
                           <DataOriginBadge isDemo={req.is_demo} />
                         </div>
-                        <p className="mt-0.5 font-medium text-slate-100">
+                        <p className="mt-0.5 font-medium text-[#18181B]">
                           {req.title}
                         </p>
                         {req.target_service && (
-                          <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                          <p className="mt-0.5 font-mono text-[10px] text-[#52525B]">
                             svc: {req.target_service}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 capitalize text-slate-400">
+                      <td className="px-4 py-3 capitalize text-[#52525B]">
                         {req.category}
                       </td>
                       <td className="px-4 py-3">
@@ -344,7 +344,7 @@ export function RequestsPage() {
                                   openEditModal(req);
                                 }}
                                 title="Edit request"
-                                className="rounded-lg border border-white/[0.08] bg-white/[0.04] p-1.5 text-slate-300 hover:bg-white/[0.09]"
+                                className="rounded-md border border-[#18181B]/14 bg-[#F6F3EC] p-1.5 text-[#18181B] hover:border-[#9A6B2F]"
                               >
                                 <Pencil className="h-3 w-3" />
                               </button>
@@ -354,7 +354,7 @@ export function RequestsPage() {
                                   setCancellingReq(req);
                                 }}
                                 title="Cancel request"
-                                className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                                className="rounded-md border border-[#9F2B2B]/35 bg-[#9F2B2B]/[0.06] p-1.5 text-[#9F2B2B] hover:bg-[#9F2B2B]/14"
                               >
                                 <Ban className="h-3 w-3" />
                               </button>
@@ -368,7 +368,7 @@ export function RequestsPage() {
                                   void handleRunWorkflow(req.id);
                                 }}
                                 disabled={runningId === req.id}
-                                className="inline-flex items-center gap-1 rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-[11px] font-medium text-blue-200 transition hover:bg-blue-500/25 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#9A6B2F] bg-[#9A6B2F] px-2.5 py-1 text-[11px] font-medium text-[#FCFBF7] transition hover:bg-[#7D5522] disabled:opacity-50"
                               >
                                 <Play className="h-3 w-3" />
                                 {runningId === req.id ? "Running..." : "Run AI"}
@@ -394,47 +394,47 @@ export function RequestsPage() {
             />
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-                <span className="font-mono text-xs text-blue-300">
+              <div className="flex items-center justify-between border-b border-[#18181B]/10 pb-3">
+                <span className="font-mono text-xs font-medium text-[#7D5522]">
                   {selected.request_code}
                 </span>
                 <StatusBadge value={selected.status} />
               </div>
 
               <div>
-                <h3 className="text-sm font-semibold text-slate-50">
+                <h3 className="font-serif text-base font-semibold text-[#18181B]">
                   {selected.title}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">
                   {selected.description}
                 </p>
               </div>
 
               <div>
-                <div className="mb-1 flex items-center justify-between text-[10px] font-mono uppercase text-slate-500">
+                <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase text-[#52525B] tabular-nums">
                   <span>Workflow Progress</span>
                   <span>{getProgressPct(selected.status)}%</span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFEAE0]">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       selected.status === "completed"
-                        ? "bg-emerald-400"
+                        ? "bg-[#2E6F5E]"
                         : selected.status === "failed" || selected.status === "rejected"
-                          ? "bg-rose-400"
+                          ? "bg-[#9F2B2B]"
                           : selected.status === "awaiting_approval"
-                            ? "bg-amber-400"
-                            : "bg-gradient-to-r from-blue-500 to-violet-500"
+                            ? "bg-[#9A6B2F]"
+                            : "bg-[#18181B]"
                     }`}
                     style={{ width: `${getProgressPct(selected.status)}%` }}
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 rounded-xl border border-white/[0.06] bg-[#060911]/80 p-3 text-[11px] text-slate-400">
+              <div className="flex flex-wrap gap-2 rounded-lg border border-[#18181B]/10 bg-[#F6F3EC] p-3 text-[11px] text-[#52525B]">
                 <span>
                   Service:{" "}
-                  <strong className="font-mono text-slate-200">
+                  <strong className="font-mono text-[#18181B]">
                     {selected.target_service || "auto"}
                   </strong>
                 </span>
@@ -445,35 +445,35 @@ export function RequestsPage() {
               </div>
 
               {selected.ai_summary && (
-                <div className="rounded-xl border border-blue-500/25 bg-blue-500/10 p-3.5">
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-300">
-                    <Sparkles className="h-3.5 w-3.5" />
+                <div className="rounded-lg border border-[#9A6B2F]/35 bg-[#F6F1E5] p-3.5">
+                  <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7D5522]">
+                    <Sparkles className="h-3.5 w-3.5 text-[#9A6B2F]" />
                     AI Summary
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-200">
+                  <p className="text-xs leading-relaxed text-[#18181B]">
                     {selected.ai_summary}
                   </p>
                 </div>
               )}
 
               <div>
-                <h4 className="mb-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <h4 className="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                   Workflow History
                 </h4>
                 <div className="space-y-2.5">
                   {selected.workflow_history.map((entry, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-white/[0.06] bg-[#060911]/85 p-3 text-xs"
+                      className="rounded-lg border border-[#18181B]/10 bg-[#F6F3EC] p-3 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <StatusBadge value={entry.status} />
-                        <span className="font-mono text-[10px] text-slate-500">
+                        <span className="font-mono text-[10px] text-[#52525B]">
                           {new Date(entry.timestamp).toLocaleString()}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-slate-300">{entry.note}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                      <p className="mt-1.5 text-[#18181B]">{entry.note}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-[#52525B]">
                         Actor: {entry.actor}
                       </p>
                     </div>
@@ -487,39 +487,39 @@ export function RequestsPage() {
 
       {/* Submit Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#0C1220] p-6 shadow-glass">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/45 p-4 backdrop-blur-[2px]">
+          <div className="paper-surface w-full max-w-lg rounded-xl border border-[#18181B]/16 bg-[#FCFBF7] p-6 shadow-paper">
+            <div className="mb-4 flex items-center justify-between border-b border-[#18181B]/10 pb-3">
+              <h2 className="font-serif text-lg font-semibold text-[#18181B]">
                 Submit Operational Request
               </h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06]"
+                className="rounded-lg p-1 text-[#52525B] hover:bg-[#EFEAE0]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
-                <label className="mb-1.5 block text-slate-300">Title</label>
+                <label className="mb-1.5 block font-medium text-[#18181B]">Title</label>
                 <input
                   required
                   minLength={5}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Elevated 502 errors on payments-api"
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500/60"
+                  className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-[#18181B] outline-none focus:border-[#9A6B2F]"
                 />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1.5 block text-slate-300">Category</label>
+                  <label className="mb-1.5 block font-medium text-[#18181B]">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-2.5 py-2.5 text-slate-100"
+                    className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-2.5 py-2 text-[#18181B]"
                   >
                     <option value="incident">Incident</option>
                     <option value="infrastructure">Infrastructure</option>
@@ -531,11 +531,11 @@ export function RequestsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-slate-300">Priority</label>
+                  <label className="mb-1.5 block font-medium text-[#18181B]">Priority</label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value)}
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-2.5 py-2.5 text-slate-100"
+                    className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-2.5 py-2 text-[#18181B]"
                   >
                     <option value="critical">Critical</option>
                     <option value="high">High</option>
@@ -544,17 +544,17 @@ export function RequestsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-slate-300">Service</label>
+                  <label className="mb-1.5 block font-medium text-[#18181B]">Service</label>
                   <input
                     value={targetService}
                     onChange={(e) => setTargetService(e.target.value)}
                     placeholder="payments-api"
-                    className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-2.5 py-2.5 text-slate-100"
+                    className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-2.5 py-2 font-mono text-[#18181B]"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-slate-300">Description</label>
+                <label className="mb-1.5 block font-medium text-[#18181B]">Description</label>
                 <textarea
                   required
                   minLength={10}
@@ -562,21 +562,21 @@ export function RequestsPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe symptoms, error codes, and impacted scope..."
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500/60"
+                  className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-[#18181B] outline-none focus:border-[#9A6B2F]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-xl border border-white/[0.1] px-3.5 py-2 text-slate-300 hover:bg-white/[0.06]"
+                  className="rounded-lg border border-[#18181B]/16 px-3.5 py-2 text-[#52525B] hover:bg-[#EFEAE0]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-gradient-to-r from-blue-500 to-violet-500 px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  className="rounded-lg border border-[#9A6B2F] bg-[#9A6B2F] px-4 py-2 font-medium text-[#FCFBF7] hover:bg-[#7D5522] disabled:opacity-50"
                 >
                   {submitting ? "Submitting..." : "Submit Request"}
                 </button>
@@ -588,18 +588,18 @@ export function RequestsPage() {
 
       {/* Edit Modal */}
       {editingReq && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#0C1220] p-6 shadow-glass">
-            <h2 className="mb-4 text-base font-semibold text-slate-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/45 p-4 backdrop-blur-[2px]">
+          <div className="paper-surface w-full max-w-md rounded-xl border border-[#18181B]/16 bg-[#FCFBF7] p-6 shadow-paper">
+            <h2 className="mb-4 font-serif text-lg font-semibold text-[#18181B]">
               Edit {editingReq.request_code}
             </h2>
             <form onSubmit={handleSaveEdit} className="space-y-4 text-xs">
               <div>
-                <label className="mb-1.5 block text-slate-300">Category</label>
+                <label className="mb-1.5 block font-medium text-[#18181B]">Category</label>
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value)}
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2.5 text-slate-100"
+                  className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-[#18181B]"
                 >
                   <option value="incident">Incident</option>
                   <option value="infrastructure">Infrastructure</option>
@@ -611,11 +611,11 @@ export function RequestsPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-slate-300">Priority</label>
+                <label className="mb-1.5 block font-medium text-[#18181B]">Priority</label>
                 <select
                   value={editPriority}
                   onChange={(e) => setEditPriority(e.target.value)}
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2.5 text-slate-100"
+                  className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-[#18181B]"
                 >
                   <option value="critical">Critical</option>
                   <option value="high">High</option>
@@ -624,26 +624,26 @@ export function RequestsPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-slate-300">Target Service</label>
+                <label className="mb-1.5 block font-medium text-[#18181B]">Target Service</label>
                 <input
                   value={editService}
                   onChange={(e) => setEditService(e.target.value)}
                   placeholder="payments-api"
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2.5 text-slate-100"
+                  className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 font-mono text-[#18181B]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditingReq(null)}
-                  className="rounded-xl border border-white/[0.1] px-3.5 py-2 text-slate-300 hover:bg-white/[0.06]"
+                  className="rounded-lg border border-[#18181B]/16 px-3.5 py-2 text-[#52525B] hover:bg-[#EFEAE0]"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-gradient-to-r from-blue-500 to-violet-500 px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  className="rounded-lg border border-[#9A6B2F] bg-[#9A6B2F] px-4 py-2 font-medium text-[#FCFBF7] hover:bg-[#7D5522] disabled:opacity-50"
                 >
                   {submitting ? "Saving..." : "Save Changes"}
                 </button>
@@ -655,33 +655,33 @@ export function RequestsPage() {
 
       {/* Cancel Modal */}
       {cancellingReq && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#0C1220] p-6 shadow-glass">
-            <h2 className="mb-2 text-base font-semibold text-slate-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/45 p-4 backdrop-blur-[2px]">
+          <div className="paper-surface w-full max-w-md rounded-xl border border-[#18181B]/16 bg-[#FCFBF7] p-6 shadow-paper">
+            <h2 className="mb-2 font-serif text-lg font-semibold text-[#18181B]">
               Cancel {cancellingReq.request_code}
             </h2>
-            <p className="mb-4 text-xs text-slate-400">
-              Cancelling marks this request permanently as <code className="text-rose-300">cancelled</code>.
+            <p className="mb-4 text-xs text-[#52525B]">
+              Cancelling marks this request permanently as <code className="font-mono text-[#9F2B2B]">cancelled</code>.
             </p>
             <form onSubmit={handleConfirmCancel} className="space-y-4 text-xs">
               <input
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="Reason for cancellation (optional)..."
-                className="w-full rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2.5 text-slate-100"
+                className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-[#18181B]"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setCancellingReq(null)}
-                  className="rounded-xl border border-white/[0.1] px-3.5 py-2 text-slate-300 hover:bg-white/[0.06]"
+                  className="rounded-lg border border-[#18181B]/16 px-3.5 py-2 text-[#52525B] hover:bg-[#EFEAE0]"
                 >
                   Keep Request
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-rose-500 px-4 py-2 font-semibold text-white hover:bg-rose-400 disabled:opacity-50"
+                  className="rounded-lg border border-[#9F2B2B] bg-[#9F2B2B] px-4 py-2 font-medium text-[#FCFBF7] hover:bg-[#7F1D1D] disabled:opacity-50"
                 >
                   {submitting ? "Cancelling..." : "Confirm Cancel"}
                 </button>

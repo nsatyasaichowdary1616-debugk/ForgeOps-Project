@@ -116,7 +116,7 @@ describe("ForgeOps Frontend Phase 3", () => {
       </ToastProvider>
     );
 
-    expect(await screen.findByText(/FORGEOPS/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/FORGEOPS/i)).length).toBeGreaterThanOrEqual(1);
     fireEvent.change(screen.getByPlaceholderText("admin@forgeops.io"), {
       target: { value: "admin@forgeops.io" },
     });
@@ -247,12 +247,16 @@ describe("ForgeOps Frontend Phase 3", () => {
     render(
       <ToastProvider>
         <AuthProvider>
-          <SettingsPage />
+          <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <SettingsPage />
+          </MemoryRouter>
         </AuthProvider>
       </ToastProvider>
     );
 
     expect(await screen.findByText("op@forgeops.io")).toBeInTheDocument();
+    expect(screen.getByText(/Account & Active Session/i)).toBeInTheDocument();
+    expect(screen.getByTestId("settings-logout-button")).toBeInTheDocument();
     const deactivateButtons = screen.getAllByRole("button", {
       name: "Deactivate",
     });
@@ -266,6 +270,146 @@ describe("ForgeOps Frontend Phase 3", () => {
     fireEvent.click(screen.getByRole("button", { name: /Verify Live OpenAI/i }));
     await waitFor(() => {
       expect(api.verifyAiConnectivity).toHaveBeenCalled();
+    });
+  });
+
+  it("shows top-right account menu with email and role, logs out to /login, and hides admin governance from operators", async () => {
+    const operatorUser = {
+      ...ADMIN_USER,
+      id: "u-op",
+      email: "operator@forgeops.io",
+      full_name: "Demo Operator",
+      role: "operator" as const,
+    };
+    vi.mocked(getStoredToken).mockReturnValue("op-jwt");
+    vi.mocked(api.me).mockResolvedValue(operatorUser);
+    vi.mocked(api.getAiHealth).mockResolvedValue({
+      openai_configured: false,
+      ai_mode: "deterministic_fallback",
+      strict_mode: false,
+      chat_model: "gpt-4o-mini",
+      embedding_model: "text-embedding-3-small",
+      base_url: "https://api.openai.com/v1",
+    });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter
+            initialEntries={["/settings"]}
+            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+          >
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(
+      await screen.findByText(/Admin Account Management Restricted/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Provision User/i)).not.toBeInTheDocument();
+
+    // Top-right account menu shows email and role, and Logout redirects to /login
+    const accountTrigger = screen.getByTestId("account-menu-button");
+    expect(accountTrigger).toHaveTextContent("operator@forgeops.io");
+    expect(accountTrigger).toHaveTextContent(/operator/i);
+
+    fireEvent.click(accountTrigger);
+    const headerLogout = await screen.findByTestId("header-logout-button");
+    fireEvent.click(headerLogout);
+
+    await waitFor(() => {
+      expect(api.logout).toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: /Sign In to Command Center/i })
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("renders Recruiter Demo Access card, interactive Login node inspector, trace toggle, and Fill & Sign In", async () => {
+    const viewerUser = {
+      ...ADMIN_USER,
+      id: "u-viewer",
+      email: "recruiter@demo-portfolio.dev",
+      full_name: "Recruiter Sandbox Reviewer",
+      role: "viewer" as const,
+    };
+    vi.mocked(api.login).mockResolvedValueOnce({
+      access_token: "viewer-jwt",
+      token_type: "bearer",
+      expires_in_minutes: 60,
+      user: viewerUser,
+    });
+    vi.mocked(api.getDashboardSummary).mockResolvedValueOnce({
+      data_scope: "all",
+      kpis: {
+        total_workflows: 1,
+        active_workflows: 1,
+        completed_workflows: 0,
+        failed_workflows: 0,
+        rejected_workflows: 0,
+        pending_approvals: 1,
+        total_requests: 1,
+        live_workflow_count: 1,
+        demo_workflow_count: 0,
+      },
+      agent_activity: [],
+      workflow_timeline: [],
+      pending_approval_items: [],
+      recent_incidents: [],
+      execution_metrics: {
+        total_tool_executions: 0,
+        successful_executions: 0,
+        failed_executions: 0,
+        success_rate_pct: 100,
+        avg_duration_ms: 0,
+        total_retries: 0,
+      },
+      system_health: {
+        database: "connected",
+        operations_adapter: "simulated",
+        overall_service_status: "healthy",
+        healthy_services: 5,
+        degraded_services: 0,
+        ai_mode: "deterministic_fallback",
+        services: [],
+      },
+      recent_activity: [],
+    });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter
+            initialEntries={["/login"]}
+            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+          >
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByTestId("recruiter-demo-card")).toHaveTextContent(
+      "recruiter@demo-portfolio.dev"
+    );
+    expect(screen.getByTestId("recruiter-demo-card")).toHaveTextContent(
+      "DemoReview#2026"
+    );
+    expect(screen.getByTestId("login-static-preview")).toHaveTextContent(
+      "Unlocked After Sign-In"
+    );
+    expect(screen.queryByTestId("agent-node-knowledge")).not.toBeInTheDocument();
+
+    // Fill & Sign In triggers demo viewer login
+    fireEvent.click(screen.getByTestId("recruiter-fill-signin"));
+    await waitFor(() => {
+      expect(api.login).toHaveBeenCalledWith(
+        "recruiter@demo-portfolio.dev",
+        "DemoReview#2026"
+      );
+      expect(screen.getByText("AI Command Center")).toBeInTheDocument();
     });
   });
 });

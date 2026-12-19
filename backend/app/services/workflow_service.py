@@ -353,11 +353,31 @@ def decide_approval(
     except Exception as exc:
         db.rollback()
         wf_run = db.query(WorkflowRun).filter(WorkflowRun.id == wf_run.id).first()
+        req = db.query(OperationalRequest).filter(OperationalRequest.id == req.id).first()
         if wf_run is not None:
             wf_run.status = "failed"
             wf_run.error_message = str(exc)
             wf_run.completed_at = _utcnow()
-            db.commit()
+        if req is not None:
+            req.status = RequestStatus.FAILED.value
+            _append_request_history(
+                req,
+                status_value=RequestStatus.FAILED.value,
+                actor="System",
+                note=f"Workflow resume failed after approval: {exc}",
+            )
+        audit_service.record_event(
+            db,
+            event_type="workflow.resume_failed",
+            resource_type="workflow",
+            resource_id=wf_run.id if wf_run else None,
+            actor_type="system",
+            status="failure",
+            details={"approval_id": approval.id, "error": str(exc)},
+            commit=False,
+        )
+        db.commit()
+        if wf_run is not None:
             db.refresh(wf_run)
         logger.exception("Resuming workflow %s failed", wf_run.thread_id if wf_run else "?")
         corr_id = request_id_ctx.get("-")

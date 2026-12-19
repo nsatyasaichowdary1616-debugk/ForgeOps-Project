@@ -50,7 +50,7 @@ export function AuditLogsPage() {
         actions={
           <button
             onClick={() => void loadLogs()}
-            className="flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0C1220] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-blue-500/35 hover:text-slate-100"
+            className="flex items-center gap-1.5 rounded-lg border border-[#18181B]/14 bg-[#FCFBF7] px-3 py-2 text-xs font-medium text-[#18181B] transition hover:border-[#9A6B2F]/55 hover:bg-[#EFEAE0]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -62,19 +62,19 @@ export function AuditLogsPage() {
       <Card className="mb-5 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#52525B]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void loadLogs()}
               placeholder="Search event type, actor email, or resource ID..."
-              className="w-full rounded-xl border border-white/[0.08] bg-[#060911] py-2 pl-9 pr-3 text-xs text-slate-100 outline-none focus:border-blue-500/60"
+              className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] py-2 pl-9 pr-3 text-xs text-[#18181B] outline-none focus:border-[#9A6B2F]"
             />
           </div>
           <select
             value={resourceType}
             onChange={(e) => setResourceType(e.target.value)}
-            className="rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2 text-xs text-slate-200"
+            className="rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-xs text-[#18181B]"
           >
             <option value="all">All Resources</option>
             <option value="request">Request</option>
@@ -88,7 +88,7 @@ export function AuditLogsPage() {
           <select
             value={actorType}
             onChange={(e) => setActorType(e.target.value)}
-            className="rounded-xl border border-white/[0.08] bg-[#060911] px-3 py-2 text-xs text-slate-200"
+            className="rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] px-3 py-2 text-xs text-[#18181B]"
           >
             <option value="all">All Actors</option>
             <option value="user">User</option>
@@ -97,7 +97,7 @@ export function AuditLogsPage() {
           </select>
           <button
             onClick={() => void loadLogs()}
-            className="rounded-xl border border-white/[0.1] bg-white/[0.05] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.09]"
+            className="rounded-lg border border-[#18181B]/16 bg-[#EFEAE0] px-3.5 py-2 text-xs font-medium text-[#18181B] hover:border-[#9A6B2F]"
           >
             Filter
           </button>
@@ -118,7 +118,7 @@ export function AuditLogsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.06] bg-[#060911]/70 text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-[#18181B]/10 bg-[#EFEAE0]/70 font-mono text-[10px] uppercase tracking-wider text-[#52525B]">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Event Type</th>
@@ -128,32 +128,32 @@ export function AuditLogsPage() {
                   <th className="px-4 py-3">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+              <tbody className="divide-y divide-[#18181B]/8">
                 {logs.map((ev) => (
                   <tr
                     key={ev.id}
                     onClick={() => setSelected(ev)}
-                    className="cursor-pointer transition-colors hover:bg-white/[0.03]"
+                    className="cursor-pointer transition-colors hover:bg-[#EFEAE0]/45"
                   >
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-slate-400">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#52525B] tabular-nums">
                       {new Date(ev.created_at).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 font-mono text-blue-300">
+                    <td className="px-4 py-3 font-mono font-medium text-[#7D5522]">
                       {ev.event_type}
                     </td>
-                    <td className="px-4 py-3 text-slate-300">
-                      <span className="font-mono text-[11px] text-slate-500">
+                    <td className="px-4 py-3 text-[#18181B]">
+                      <span className="font-mono text-[11px] text-[#52525B]">
                         [{ev.actor_type}]
                       </span>{" "}
                       {ev.actor_email || "-"}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[11px] text-[#52525B]">
                       {ev.resource_type}
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge value={ev.status} />
                     </td>
-                    <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-slate-400">
+                    <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-[#52525B]">
                       {JSON.stringify(ev.details)}
                     </td>
                   </tr>
@@ -165,34 +165,34 @@ export function AuditLogsPage() {
       </Card>
 
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#0C1220] p-6 text-xs shadow-glass">
-            <div className="mb-4 flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <span className="font-mono text-sm font-semibold text-blue-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/45 p-4 backdrop-blur-[2px]">
+          <div className="paper-surface w-full max-w-lg rounded-xl border border-[#18181B]/16 bg-[#FCFBF7] p-6 text-xs shadow-paper">
+            <div className="mb-4 flex items-center justify-between border-b border-[#18181B]/10 pb-3">
+              <span className="font-mono text-sm font-semibold text-[#7D5522]">
                 {selected.event_type}
               </span>
               <button
                 onClick={() => setSelected(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+                className="rounded-lg p-1 text-[#52525B] hover:bg-[#EFEAE0] hover:text-[#18181B]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mb-4 space-y-2 rounded-xl border border-white/[0.06] bg-[#060911]/85 p-3.5 text-slate-300">
+            <div className="mb-4 space-y-2 rounded-lg border border-[#18181B]/10 bg-[#F6F3EC] p-3.5 text-[#52525B]">
               <p>
-                Actor: <span className="font-mono text-slate-100">{selected.actor_email || selected.actor_type}</span>
+                Actor: <span className="font-mono text-[#18181B]">{selected.actor_email || selected.actor_type}</span>
               </p>
               <p>
-                Resource: <span className="font-mono text-slate-100">{selected.resource_type} ({selected.resource_id || "n/a"})</span>
+                Resource: <span className="font-mono text-[#18181B]">{selected.resource_type} ({selected.resource_id || "n/a"})</span>
               </p>
               <p>
-                Correlation ID: <span className="font-mono text-violet-300">{selected.correlation_id || "n/a"}</span>
+                Correlation ID: <span className="font-mono text-[#7D5522]">{selected.correlation_id || "n/a"}</span>
               </p>
               <p>
-                Timestamp: <span className="font-mono text-slate-400">{new Date(selected.created_at).toISOString()}</span>
+                Timestamp: <span className="font-mono text-[#52525B]">{new Date(selected.created_at).toISOString()}</span>
               </p>
             </div>
-            <pre className="max-h-64 overflow-auto rounded-xl border border-white/[0.08] bg-[#060911] p-3.5 font-mono text-[11px] leading-relaxed text-emerald-300">
+            <pre className="max-h-64 overflow-auto rounded-lg border border-[#18181B]/12 bg-[#F6F3EC] p-3.5 font-mono text-[11px] leading-relaxed text-[#2E6F5E]">
               {JSON.stringify(selected.details, null, 2)}
             </pre>
           </div>

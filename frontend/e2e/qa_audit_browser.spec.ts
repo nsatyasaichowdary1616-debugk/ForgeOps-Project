@@ -44,6 +44,30 @@ test.describe("ForgeOps QA Browser Audit (Registration, Workflow Cancel, Mobile,
     expect(navTiming).not.toBeNull();
     expect(navTiming!.loadEventMs).toBeLessThan(10_000);
 
+    // 1b. Verify lightweight static schematic preview before login & sign in via Recruiter Demo Access ("Fill & Sign In")
+    await expect(page.getByTestId("recruiter-demo-card")).toBeVisible();
+    await expect(page.getByTestId("login-static-preview")).toBeVisible();
+    await expect(page.getByTestId("agent-node-knowledge")).toHaveCount(0);
+
+    await page.getByTestId("recruiter-fill-signin").click();
+    await expect(
+      page.getByRole("heading", { name: "AI Command Center" })
+    ).toBeVisible();
+    await expect(page.getByTestId("account-menu-button")).toContainText(
+      /viewer/i
+    );
+    // Recruiter viewer sees interactive Chain Canvas after sign-in
+    await page.getByRole("link", { name: "AI Agents" }).first().click();
+    await expect(page.getByText("Multi-Agent Orchestration Canvas")).toBeVisible();
+    await page.getByTestId("agent-node-knowledge").first().click();
+    await expect(page.getByTestId("agent-details-panel")).toContainText(
+      "Contract & Token Budget"
+    );
+
+    await page.getByTestId("account-menu-button").click();
+    await page.getByTestId("header-logout-button").click();
+    await expect(page).toHaveURL(/\/login/);
+
     // 2. Register a fresh operator via UI & verify backend-enforced RBAC view on Approvals
     const uniqueOp = `qa-op-${Date.now()}@forgeops.io`;
     await page.getByRole("button", { name: "Register Operator" }).click();
@@ -83,11 +107,70 @@ test.describe("ForgeOps QA Browser Audit (Registration, Workflow Cancel, Mobile,
     ).toBeVisible();
     await page.getByRole("button", { name: /Cancel Workflow/i }).click();
     await expect(page.getByText(/Cancelled workflow wf-/i)).toBeVisible();
+    await expect(page.getByTestId("workflow-banner-cancelled")).toBeVisible();
 
-    // Sign out operator & verify mobile viewport responsiveness as Admin
-    await page.getByRole("button", { name: "Sign Out" }).first().click();
+    // Verify Multi-Agent Orchestration Canvas & node selection on AI Agents page
+    await page.getByRole("link", { name: "AI Agents" }).first().click();
+    await expect(page.getByText("Multi-Agent Orchestration Canvas")).toBeVisible();
+    await page.getByTestId("agent-node-policy").first().click();
+    await expect(
+      page.getByTestId("agent-details-panel").getByRole("heading", { name: "Policy Agent" })
+    ).toBeVisible();
+    await expect(page.getByTestId("agent-execution-timeline")).toBeVisible();
+
+    // Check Operator Settings account section, top-right account menu & Logout -> redirect -> protected route block
+    await page.getByRole("link", { name: "Settings" }).first().click();
+    await expect(page.getByTestId("settings-account-card")).toBeVisible();
+    await expect(page.getByText(/Admin Account Management Restricted/i)).toBeVisible();
+    await expect(page.getByTestId("settings-logout-button")).toBeVisible();
+
+    const accountMenuBtn = page.getByTestId("account-menu-button");
+    await expect(accountMenuBtn).toContainText(uniqueOp);
+    await expect(accountMenuBtn).toContainText(/operator/i);
+
+    // Operator API approval attempt must fail with 403 on backend
+    const opToken = await page.evaluate(() =>
+      localStorage.getItem("forgeops_access_token")
+    );
+    expect(opToken).toBeTruthy();
+    const unauthApproveRes = await page.request.post(
+      "http://127.0.0.1:8000/api/v1/approvals/0f2c35bc-7583-4f58-8c94-becb3773e0c1/approve",
+      {
+        headers: { Authorization: `Bearer ${opToken}` },
+        data: { comment: "unauthorized e2e check" },
+      }
+    );
+    expect(unauthApproveRes.status()).toBe(403);
+
+    // Logout via top-right account menu -> clears token -> redirects to /login
+    await accountMenuBtn.click();
+    await page.getByTestId("header-logout-button").click();
+    await expect(page).toHaveURL(/\/login/);
+    const clearedToken = await page.evaluate(() =>
+      localStorage.getItem("forgeops_access_token")
+    );
+    expect(clearedToken).toBeNull();
+
+    // Protected routes cannot be accessed after logout
+    await page.goto("/approvals");
+    await expect(page).toHaveURL(/\/login/);
+    await page.goto("/settings");
     await expect(page).toHaveURL(/\/login/);
 
+    // Operator logs in again, then logs out from Settings page
+    await page.getByPlaceholder("admin@forgeops.io").fill(uniqueOp);
+    await page.getByPlaceholder("••••••••").fill("QaBrowserPass1!");
+    await page
+      .getByRole("button", { name: /Sign In to Command Center/i })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "AI Command Center" })
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Settings" }).first().click();
+    await page.getByTestId("settings-logout-button").click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // Admin/Owner login verifies mobile responsiveness, Admin Settings visibility & Approvals action buttons
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByPlaceholder("admin@forgeops.io").fill(ADMIN_EMAIL);
     await page.getByPlaceholder("••••••••").fill(ADMIN_PASS);
@@ -96,6 +179,14 @@ test.describe("ForgeOps QA Browser Audit (Registration, Workflow Cancel, Mobile,
       .click();
     await expect(
       page.getByRole("heading", { name: "AI Command Center" })
+    ).toBeVisible();
+
+    await page.getByRole("link", { name: "Approvals" }).first().click();
+    await expect(
+      page.getByRole("button", { name: /Approve & Resume/i }).first()
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Reject" }).first()
     ).toBeVisible();
 
     // Mobile horizontal navigation bar must be usable with no severe horizontal document overflow

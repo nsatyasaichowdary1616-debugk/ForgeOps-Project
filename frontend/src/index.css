@@ -4,16 +4,17 @@
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    background-color: #060911;
+    background-color: #f6f3ec;
     background-image:
-      radial-gradient(900px 420px at 14% -8%, rgba(59, 130, 246, 0.11), transparent 60%),
-      radial-gradient(760px 380px at 88% -10%, rgba(139, 92, 246, 0.09), transparent 58%);
-    background-attachment: fixed;
-    color: #e2e8f0;
+      linear-gradient(to right, rgba(24, 24, 27, 0.032) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(24, 24, 27, 0.032) 1px, transparent 1px),
+      radial-gradient(rgba(154, 107, 47, 0.055) 1px, transparent 0);
+    background-size: 48px 48px, 48px 48px, 16px 16px;
+    color: #18181b;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -23,23 +24,29 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #05070e;
+    background: #efeae0;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: rgba(24, 24, 27, 0.2);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: rgba(154, 107, 47, 0.55);
   }
+}
+
+.paper-surface {
+  background-color: #fcfbf7;
+  background-image: radial-gradient(rgba(24, 24, 27, 0.024) 0.75px, transparent 0.75px);
+  background-size: 14px 14px;
 }
 
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -57,23 +64,34 @@
 }
 
 .animate-page-enter {
-  animation: pageEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pageEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.03) 25%,
-    rgba(59, 130, 246, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 75%
+    rgba(24, 24, 27, 0.04) 25%,
+    rgba(154, 107, 47, 0.11) 50%,
+    rgba(24, 24, 27, 0.04) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.6s infinite linear;
 }
 
+@keyframes edgeFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-edge-flow {
+  animation: edgeFlow 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-page-enter,
-  .skeleton-shimmer {
+  .skeleton-shimmer,
+  .animate-edge-flow {
     animation: none !important;
     transition: none !important;
   }

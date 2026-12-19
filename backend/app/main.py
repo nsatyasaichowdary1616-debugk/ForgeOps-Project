@@ -7,6 +7,7 @@ import time
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import api_router
@@ -17,7 +18,11 @@ from app.observability.logging import (
     generate_request_id,
     request_id_ctx,
 )
-from app.services.auth_service import ensure_bootstrap_admin, ensure_bootstrap_approver
+from app.services.auth_service import (
+    ensure_bootstrap_admin,
+    ensure_bootstrap_approver,
+    ensure_bootstrap_viewer,
+)
 
 logger = logging.getLogger("forgeops.api")
 
@@ -32,6 +37,7 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         ensure_bootstrap_admin(db, settings)
         ensure_bootstrap_approver(db, settings)
+        ensure_bootstrap_viewer(db, settings)
     logger.info("ForgeOps backend started (env=%s)", settings.APP_ENV)
     yield
     logger.info("ForgeOps backend shutting down")
@@ -47,6 +53,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,

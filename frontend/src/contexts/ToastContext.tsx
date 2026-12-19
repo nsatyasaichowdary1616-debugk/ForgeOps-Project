@@ -43,27 +43,33 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => {
           const style =
             t.kind === "success"
-              ? "border-emerald-500/40 bg-[#0F1816] text-emerald-200"
+              ? "border-[#2E6F5E]/35 bg-[#FCFBF7] text-[#1D4E42]"
               : t.kind === "error"
-                ? "border-rose-500/40 bg-[#1B1014] text-rose-200"
-                : "border-cyan-500/40 bg-[#0F141E] text-slate-100";
+                ? "border-[#9F2B2B]/35 bg-[#FCFBF7] text-[#7F1D1D]"
+                : "border-[#9A6B2F]/35 bg-[#FCFBF7] text-[#18181B]";
           const Icon =
             t.kind === "success"
               ? CheckCircle2
               : t.kind === "error"
                 ? XCircle
                 : Info;
+          const iconTone =
+            t.kind === "success"
+              ? "text-[#2E6F5E]"
+              : t.kind === "error"
+                ? "text-[#9F2B2B]"
+                : "text-[#9A6B2F]";
           return (
             <div
               key={t.id}
-              className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs shadow-xl ${style}`}
+              className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs shadow-paper ${style}`}
             >
-              <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconTone}`} />
               <span className="flex-1 leading-relaxed">{t.message}</span>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="text-slate-400 hover:text-slate-100"
+                className="text-[#52525B] hover:text-[#18181B]"
                 aria-label="Dismiss notification"
               >
                 <X className="h-3.5 w-3.5" />

@@ -44,13 +44,16 @@ class Settings(BaseSettings):
     RATE_LIMIT_AUTH_PER_MINUTE: int = 15
     RATE_LIMIT_EXECUTION_PER_MINUTE: int = 30
 
-    # Optional bootstrap privileged users (provisioned only when env vars are set)
+    # Optional bootstrap privileged/demo users (provisioned only when env vars are set)
     BOOTSTRAP_ADMIN_EMAIL: str = ""
     BOOTSTRAP_ADMIN_PASSWORD: str = ""
     BOOTSTRAP_ADMIN_NAME: str = "ForgeOps Platform Admin"
     BOOTSTRAP_APPROVER_EMAIL: str = ""
     BOOTSTRAP_APPROVER_PASSWORD: str = ""
     BOOTSTRAP_APPROVER_NAME: str = "ForgeOps Change Approver"
+    BOOTSTRAP_VIEWER_EMAIL: str = ""
+    BOOTSTRAP_VIEWER_PASSWORD: str = ""
+    BOOTSTRAP_VIEWER_NAME: str = "Recruiter Sandbox Reviewer"
 
     # AI / Agent Runtime (used in Phase 3+)
     OPENAI_API_KEY: str = ""

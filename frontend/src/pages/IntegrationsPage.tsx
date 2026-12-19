@@ -138,14 +138,14 @@ export function IntegrationsPage() {
       />
 
       {/* Explicit Honest Simulation Notice */}
-      <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+      <div className="mb-5 flex items-start gap-3 rounded-lg border border-[#9A6B2F]/35 bg-[#F6F1E5] px-4 py-3 text-xs text-[#7D5522]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#9A6B2F]" />
         <div>
-          <strong className="font-semibold text-amber-100">
+          <strong className="font-semibold text-[#18181B]">
             Simulated Enterprise Adapters Active:
           </strong>{" "}
           Telemetry checks, log search, incident tickets, and notification dispatches run through{" "}
-          <code className="font-mono text-amber-100">SimulatedOperationsAdapter</code> and PostgreSQL/SQLite tables. No real external Slack, PagerDuty, or Jira APIs are called.
+          <code className="font-mono text-[#7D5522]">SimulatedOperationsAdapter</code> and PostgreSQL/SQLite tables. No real external Slack, PagerDuty, or Jira APIs are called.
         </div>
       </div>
 
@@ -157,29 +157,29 @@ export function IntegrationsPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Catalog */}
-            <Card className="divide-y divide-white/[0.06] overflow-hidden">
+            <Card className="divide-y divide-[#18181B]/10 overflow-hidden">
               {tools.map((tool) => (
                 <button
                   key={tool.name}
                   onClick={() => handleSelectTool(tool)}
-                  className={`block w-full p-4 text-left transition-colors hover:bg-white/[0.04] ${
-                    selectedTool?.name === tool.name ? "bg-blue-500/[0.09]" : ""
+                  className={`block w-full p-4 text-left transition-colors hover:bg-[#EFEAE0]/50 ${
+                    selectedTool?.name === tool.name ? "bg-[#F6F1E5]" : ""
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 font-mono text-xs font-medium text-blue-300">
-                      <Wrench className="h-3.5 w-3.5" />
+                    <span className="flex items-center gap-1.5 font-mono text-xs font-medium text-[#7D5522]">
+                      <Wrench className="h-3.5 w-3.5 text-[#9A6B2F]" />
                       {tool.name}
                     </span>
                     <StatusBadge value={tool.risk_level} />
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-400">{tool.description}</p>
-                  <div className="mt-2 flex items-center gap-2 text-[10px] font-mono text-slate-500">
+                  <p className="mt-1.5 text-xs text-[#52525B]">{tool.description}</p>
+                  <div className="mt-2 flex items-center gap-2 font-mono text-[10px] text-[#52525B]">
                     <span>adapter: simulated</span>
                     {tool.requires_approval_in_workflow && (
                       <>
                         <span>·</span>
-                        <span className="text-amber-300">workflow HITL gate</span>
+                        <span className="text-[#7D5522]">workflow HITL gate</span>
                       </>
                     )}
                   </div>
@@ -191,12 +191,12 @@ export function IntegrationsPage() {
             <Card className="p-5 lg:col-span-2">
               {selectedTool && (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#18181B]/10 pb-3">
                     <div>
-                      <h2 className="font-mono text-sm font-semibold text-slate-50">
+                      <h2 className="font-mono text-sm font-semibold text-[#18181B]">
                         {selectedTool.name}
                       </h2>
-                      <p className="mt-0.5 text-xs text-slate-400">
+                      <p className="mt-0.5 text-xs text-[#52525B]">
                         {selectedTool.description}
                       </p>
                     </div>
@@ -209,8 +209,8 @@ export function IntegrationsPage() {
                   {selectedTool.risk_level === "write" &&
                     user?.role !== "admin" &&
                     user?.role !== "approver" && (
-                      <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                        <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      <div className="flex items-center gap-2 rounded-lg border border-[#9A6B2F]/35 bg-[#F6F1E5] px-3.5 py-2.5 text-xs text-[#7D5522]">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-[#9A6B2F]" />
                         <span>
                           Direct WRITE tool invocation requires Approver or Admin role (or an approved LangGraph workflow).
                         </span>
@@ -218,35 +218,35 @@ export function IntegrationsPage() {
                     )}
 
                   <div>
-                    <label className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <label className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#52525B]">
                       JSON Arguments
                     </label>
                     <textarea
                       rows={6}
                       value={argsJson}
                       onChange={(e) => setArgsJson(e.target.value)}
-                      className="w-full rounded-xl border border-white/[0.08] bg-[#060911] p-3.5 font-mono text-xs text-slate-100 outline-none focus:border-blue-500/60"
+                      className="w-full rounded-lg border border-[#18181B]/16 bg-[#F6F3EC] p-3.5 font-mono text-xs text-[#18181B] outline-none focus:border-[#9A6B2F]"
                     />
                   </div>
 
                   <button
                     onClick={() => void handleExecute()}
                     disabled={running || user?.role === "viewer"}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-violet-500 px-4 py-2.5 text-xs font-semibold text-white shadow-glowBlue transition hover:brightness-110 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#9A6B2F] bg-[#9A6B2F] px-4 py-2.5 text-xs font-semibold text-[#FCFBF7] transition hover:bg-[#7D5522] disabled:opacity-50"
                   >
                     <Play className="h-3.5 w-3.5" />
                     {running ? "Executing..." : "Run Allowlisted Tool"}
                   </button>
 
                   {lastResult && (
-                    <div className="rounded-xl border border-white/[0.08] bg-[#060911]/90 p-4 text-xs">
+                    <div className="rounded-lg border border-[#18181B]/12 bg-[#F6F3EC] p-4 text-xs">
                       <div className="mb-2.5 flex items-center justify-between">
-                        <span className="font-mono text-slate-300">
+                        <span className="font-mono text-[#18181B] tabular-nums">
                           Result ({lastResult.duration_ms} ms · retries {lastResult.retry_attempt})
                         </span>
                         <StatusBadge value={lastResult.status} />
                       </div>
-                      <pre className="max-h-60 overflow-auto font-mono text-[11px] leading-relaxed text-emerald-300">
+                      <pre className="max-h-60 overflow-auto font-mono text-[11px] leading-relaxed text-[#2E6F5E]">
                         {JSON.stringify(
                           lastResult.result || { error: lastResult.error_message },
                           null,
@@ -263,7 +263,7 @@ export function IntegrationsPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="p-5">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-100">
+                <h3 className="font-serif text-base font-semibold text-[#18181B]">
                   Incident Tickets ({incidents.length})
                 </h3>
                 <SimulatedBadge label="Simulated ITSM" />
@@ -279,17 +279,17 @@ export function IntegrationsPage() {
                   {incidents.map((inc) => (
                     <div
                       key={inc.id}
-                      className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#060911]/85 p-3 text-xs"
+                      className="flex items-center justify-between rounded-lg border border-[#18181B]/10 bg-[#F6F3EC] p-3 text-xs"
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-blue-300">
+                          <span className="font-mono font-medium text-[#7D5522]">
                             {inc.ticket_number}
                           </span>
                           <DataOriginBadge isDemo={inc.is_demo} />
                         </div>
-                        <p className="mt-1 truncate font-medium text-slate-200">{inc.title}</p>
-                        <p className="font-mono text-[11px] text-slate-500">{inc.service_name}</p>
+                        <p className="mt-1 truncate font-medium text-[#18181B]">{inc.title}</p>
+                        <p className="font-mono text-[11px] text-[#52525B]">{inc.service_name}</p>
                       </div>
                       <StatusBadge value={inc.status} />
                     </div>
@@ -299,7 +299,7 @@ export function IntegrationsPage() {
             </Card>
 
             <Card className="p-5">
-              <h3 className="mb-3 text-sm font-semibold text-slate-100">
+              <h3 className="mb-3 font-serif text-base font-semibold text-[#18181B]">
                 Recent Tool Executions ({executions.length})
               </h3>
               {executions.length === 0 ? (
@@ -313,11 +313,11 @@ export function IntegrationsPage() {
                   {executions.slice(0, 8).map((ex) => (
                     <div
                       key={ex.id}
-                      className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#060911]/85 px-3.5 py-2.5 text-xs"
+                      className="flex items-center justify-between rounded-lg border border-[#18181B]/10 bg-[#F6F3EC] px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <span className="font-mono text-slate-100">{ex.tool_name}</span>
-                        <p className="font-mono text-[11px] text-slate-500">
+                        <span className="font-mono font-medium text-[#18181B]">{ex.tool_name}</span>
+                        <p className="font-mono text-[11px] text-[#52525B] tabular-nums">
                           {ex.duration_ms} ms · retries {ex.retry_attempt}
                         </p>
                       </div>

@@ -230,6 +230,34 @@ def _ensure_bootstrap_role(
 
     existing = db.query(User).filter(User.email == normalized).first()
     if existing is not None:
+        changed = False
+        previous_role = existing.role
+        if existing.role != role.value:
+            existing.role = role.value
+            changed = True
+        if not existing.is_active:
+            existing.is_active = True
+            changed = True
+        if not verify_password(cleaned_password, existing.hashed_password):
+            existing.hashed_password = hash_password(cleaned_password)
+            changed = True
+        if changed:
+            audit_service.record_event(
+                db,
+                event_type="user.bootstrap_role_synced",
+                resource_type="user",
+                resource_id=existing.id,
+                actor_type="system",
+                actor_email=normalized,
+                details={"previous_role": previous_role, "new_role": role.value},
+                commit=False,
+            )
+            db.commit()
+            logger.info(
+                "Synchronized bootstrap %s privileges for existing email=%s",
+                role.value,
+                normalized,
+            )
         return
 
     user = User(
@@ -274,4 +302,15 @@ def ensure_bootstrap_approver(db: Session, settings: Settings) -> None:
         password=settings.BOOTSTRAP_APPROVER_PASSWORD,
         full_name=settings.BOOTSTRAP_APPROVER_NAME or "ForgeOps Change Approver",
         role=UserRole.APPROVER,
+    )
+
+
+def ensure_bootstrap_viewer(db: Session, settings: Settings) -> None:
+    """Seed read-only demo viewer user if configured via environment."""
+    _ensure_bootstrap_role(
+        db,
+        email=settings.BOOTSTRAP_VIEWER_EMAIL,
+        password=settings.BOOTSTRAP_VIEWER_PASSWORD,
+        full_name=settings.BOOTSTRAP_VIEWER_NAME or "Recruiter Sandbox Reviewer",
+        role=UserRole.VIEWER,
     )
