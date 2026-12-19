@@ -317,3 +317,72 @@ def test_bootstrap_demo_viewer_is_strictly_read_only(client, db_session):
         == 403
     )
     assert client.get("/api/v1/users", headers=headers).status_code == 403
+
+
+def test_bootstrap_recovers_gracefully_from_concurrent_worker_integrity_error(
+    db_session, monkeypatch
+):
+    """Multi-worker startup race IntegrityError during bootstrap recovers without crashing."""
+    from sqlalchemy.exc import IntegrityError
+    from app.core.config import Settings
+    from app.core.security import hash_password
+    from app.models.user import User
+    from app.services import auth_service
+
+    email = "race-viewer@forgeops.io"
+    existing = User(
+        email=email,
+        full_name="Pre-existing Race Winner",
+        hashed_password=hash_password("DemoReview#2026"),
+        role="operator",
+        is_active=True,
+    )
+    db_session.add(existing)
+    db_session.commit()
+
+    real_query = db_session.query
+    first_call = {"seen": False}
+
+    class _EmptyOnceQuery:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def filter(self, *args, **kwargs):
+            filtered = self._inner.filter(*args, **kwargs)
+            return filtered
+
+        def first(self):
+            return None
+
+    # Intercept first User lookup to simulate concurrent worker insert race -> IntegrityError
+    def patched_query(*entities, **kwargs):
+        q = real_query(*entities, **kwargs)
+        if entities and entities[0] is User and not first_call["seen"]:
+            first_call["seen"] = True
+
+            class _FakeQuery:
+                def filter(self, *a, **kw):
+                    return self
+
+                def first(self):
+                    return None
+
+            return _FakeQuery()
+        return q
+
+    monkeypatch.setattr(db_session, "query", patched_query)
+
+    # Should recover cleanly on IntegrityError, rollback, re-query winner, and sync role to viewer
+    auth_service.ensure_bootstrap_viewer(
+        db_session,
+        Settings(
+            BOOTSTRAP_VIEWER_EMAIL=email,
+            BOOTSTRAP_VIEWER_PASSWORD="DemoReview#2026",
+            BOOTSTRAP_VIEWER_NAME="Recruiter Sandbox Reviewer",
+        ),
+    )
+
+    monkeypatch.undo()
+    winner = db_session.query(User).filter(User.email == email).first()
+    assert winner is not None
+    assert winner.role == "viewer"

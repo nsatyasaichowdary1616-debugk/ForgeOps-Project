@@ -215,6 +215,44 @@ def update_user_status(
     return user
 
 
+def _sync_existing_bootstrap_user(
+    db: Session,
+    *,
+    existing: User,
+    normalized: str,
+    cleaned_password: str,
+    role: UserRole,
+) -> None:
+    changed = False
+    previous_role = existing.role
+    if existing.role != role.value:
+        existing.role = role.value
+        changed = True
+    if not existing.is_active:
+        existing.is_active = True
+        changed = True
+    if not verify_password(cleaned_password, existing.hashed_password):
+        existing.hashed_password = hash_password(cleaned_password)
+        changed = True
+    if changed:
+        audit_service.record_event(
+            db,
+            event_type="user.bootstrap_role_synced",
+            resource_type="user",
+            resource_id=existing.id,
+            actor_type="system",
+            actor_email=normalized,
+            details={"previous_role": previous_role, "new_role": role.value},
+            commit=False,
+        )
+        db.commit()
+        logger.info(
+            "Synchronized bootstrap %s privileges for existing email=%s",
+            role.value,
+            normalized,
+        )
+
+
 def _ensure_bootstrap_role(
     db: Session,
     *,
@@ -223,6 +261,8 @@ def _ensure_bootstrap_role(
     full_name: str,
     role: UserRole,
 ) -> None:
+    from sqlalchemy.exc import IntegrityError
+
     normalized = _normalize_email(email)
     cleaned_password = password.strip()
     if not normalized or not cleaned_password:
@@ -230,34 +270,13 @@ def _ensure_bootstrap_role(
 
     existing = db.query(User).filter(User.email == normalized).first()
     if existing is not None:
-        changed = False
-        previous_role = existing.role
-        if existing.role != role.value:
-            existing.role = role.value
-            changed = True
-        if not existing.is_active:
-            existing.is_active = True
-            changed = True
-        if not verify_password(cleaned_password, existing.hashed_password):
-            existing.hashed_password = hash_password(cleaned_password)
-            changed = True
-        if changed:
-            audit_service.record_event(
-                db,
-                event_type="user.bootstrap_role_synced",
-                resource_type="user",
-                resource_id=existing.id,
-                actor_type="system",
-                actor_email=normalized,
-                details={"previous_role": previous_role, "new_role": role.value},
-                commit=False,
-            )
-            db.commit()
-            logger.info(
-                "Synchronized bootstrap %s privileges for existing email=%s",
-                role.value,
-                normalized,
-            )
+        _sync_existing_bootstrap_user(
+            db,
+            existing=existing,
+            normalized=normalized,
+            cleaned_password=cleaned_password,
+            role=role,
+        )
         return
 
     user = User(
@@ -267,20 +286,34 @@ def _ensure_bootstrap_role(
         role=role.value,
         is_active=True,
     )
-    db.add(user)
-    db.flush()
-    audit_service.record_event(
-        db,
-        event_type="user.bootstrapped",
-        resource_type="user",
-        resource_id=user.id,
-        actor_type="system",
-        actor_email=normalized,
-        details={"role": role.value},
-        commit=False,
-    )
-    db.commit()
-    logger.info("Bootstrapped initial %s user email=%s", role.value, normalized)
+    try:
+        db.add(user)
+        db.flush()
+        audit_service.record_event(
+            db,
+            event_type="user.bootstrapped",
+            resource_type="user",
+            resource_id=user.id,
+            actor_type="system",
+            actor_email=normalized,
+            details={"role": role.value},
+            commit=False,
+        )
+        db.commit()
+        logger.info("Bootstrapped initial %s user email=%s", role.value, normalized)
+    except IntegrityError:
+        # Another worker inserted the same bootstrap user concurrently on startup.
+        db.rollback()
+        winner = db.query(User).filter(User.email == normalized).first()
+        if winner is None:
+            raise
+        _sync_existing_bootstrap_user(
+            db,
+            existing=winner,
+            normalized=normalized,
+            cleaned_password=cleaned_password,
+            role=role,
+        )
 
 
 def ensure_bootstrap_admin(db: Session, settings: Settings) -> None:

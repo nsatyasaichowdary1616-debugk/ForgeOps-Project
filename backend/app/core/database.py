@@ -80,9 +80,12 @@ def init_db(target_engine: Engine | None = None) -> None:
     from app import models  # noqa: F401
 
     if active_engine.dialect.name == "postgresql":
-        with active_engine.begin() as conn:
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        logger.info("Verified PostgreSQL pgvector extension.")
+        try:
+            with active_engine.begin() as conn:
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            logger.info("Verified PostgreSQL pgvector extension.")
+        except Exception as exc:
+            logger.warning("Skipping concurrent CREATE EXTENSION check: %s", exc)
 
     Base.metadata.create_all(bind=active_engine)
 
